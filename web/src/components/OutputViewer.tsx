@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { api } from '../api'
 import { X, RefreshCw, Copy, Check, FileText, Loader2 } from 'lucide-react'
 import { useModalPresence } from './useModalPresence'
+import { useI18n } from '../i18n'
 
 function stripAnsi(text: string): string {
   return text.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '').replace(/\x1b\][^\x07]*\x07/g, '')
@@ -13,6 +14,7 @@ interface OutputViewerProps {
 }
 
 export function OutputViewer({ terminalId, onClose }: OutputViewerProps) {
+  const { t } = useI18n()
   useModalPresence()
   const [mode, setMode] = useState<'last' | 'full'>('last')
   const [output, setOutput] = useState('')
@@ -79,7 +81,7 @@ export function OutputViewer({ terminalId, onClose }: OutputViewerProps) {
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-700/30 shrink-0">
           <div className="flex items-center gap-3">
             <FileText size={16} className="text-emerald-400" />
-            <span className="text-sm font-semibold text-white">Terminal Output</span>
+            <span className="text-sm font-semibold text-white">{t('outputViewer.title')}</span>
             <span className="text-xs text-gray-500 font-mono bg-gray-800 px-2 py-0.5 rounded-sm">{terminalId}</span>
           </div>
           <div className="flex items-center gap-2">
@@ -88,17 +90,17 @@ export function OutputViewer({ terminalId, onClose }: OutputViewerProps) {
               onClick={handleCopy}
               disabled={!cleanOutput}
               className="p-1.5 text-gray-400 hover:text-white disabled:opacity-30 transition-colors rounded-sm"
-              title="Copy to clipboard"
+              title={t('outputViewer.copyTitle')}
             >
               {copied ? <Check size={16} className="text-emerald-400" /> : <Copy size={16} />}
             </button>
-            {copied && <span className="text-xs text-emerald-400">Copied!</span>}
+            {copied && <span className="text-xs text-emerald-400">{t('outputViewer.copied')}</span>}
             {/* Refresh button */}
             <button
               onClick={handleRefresh}
               disabled={loading}
               className="p-1.5 text-gray-400 hover:text-white disabled:opacity-30 transition-colors rounded-sm"
-              title="Refresh output"
+              title={t('outputViewer.refreshTitle')}
             >
               <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
             </button>
@@ -106,7 +108,7 @@ export function OutputViewer({ terminalId, onClose }: OutputViewerProps) {
             <button
               onClick={onClose}
               className="p-1.5 text-gray-500 hover:text-white transition-colors rounded-sm"
-              title="Close"
+              title={t('common.close')}
             >
               <X size={16} />
             </button>
@@ -123,7 +125,7 @@ export function OutputViewer({ terminalId, onClose }: OutputViewerProps) {
                 : 'bg-gray-800 text-gray-400 hover:text-gray-200 hover:bg-gray-700'
             }`}
           >
-            Last Response
+            {t('outputViewer.lastResponse')}
           </button>
           <button
             onClick={() => setMode('full')}
@@ -133,7 +135,7 @@ export function OutputViewer({ terminalId, onClose }: OutputViewerProps) {
                 : 'bg-gray-800 text-gray-400 hover:text-gray-200 hover:bg-gray-700'
             }`}
           >
-            Full Output
+            {t('outputViewer.fullOutput')}
           </button>
         </div>
 
@@ -153,7 +155,7 @@ export function OutputViewer({ terminalId, onClose }: OutputViewerProps) {
             </pre>
           ) : (
             <div className="flex items-center justify-center h-full min-h-[200px]">
-              <p className="text-gray-500 text-sm">No output available</p>
+              <p className="text-gray-500 text-sm">{t('outputViewer.empty')}</p>
             </div>
           )}
         </div>

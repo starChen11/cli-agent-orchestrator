@@ -26,6 +26,7 @@ import { AlertCircle, ArrowDown, Clock, Loader2, Lock, Radio, Terminal as TermIc
 import { api, type ApiError, type StepScreen, type StepTranscript } from '../../api'
 import { SPIN_CLASS, useNow } from './stateCues'
 import { stepActivity } from './runView'
+import { useI18n } from '../../i18n'
 
 /** How often the live view reads the screen. */
 export const SCREEN_POLL_MS = 1000
@@ -77,6 +78,7 @@ export function Badge({ children }: { children: string }) {
 }
 
 function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant = 'panel', onText }: StepTerminalProps) {
+  const { t } = useI18n()
   const activity = stepActivity(state, runEnded)
   // The screen route answered 410: the terminal has ended, read the transcript.
   const [gone, setGone] = useState(false)
@@ -123,7 +125,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
           setReceivedAt(Date.now())
           setLiveError(null)
         } else {
-          setLiveError('The server sent an empty screen.')
+          setLiveError(t('wf.terminal.emptyScreen'))
         }
       } catch (e) {
         if (stopped) return
@@ -134,7 +136,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
         }
         // A 404 can come just after the terminal opened, before its id is saved
         // on the step: keep polling. Any other error is shown, and polling goes on.
-        if ((e as ApiError)?.status !== 404) setLiveError(errorText(e, 'Failed to read the screen'))
+        if ((e as ApiError)?.status !== 404) setLiveError(errorText(e, t('wf.terminal.readScreenFailed')))
       } finally {
         inFlight = false
       }
@@ -173,7 +175,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
         setTranscript(
           next && typeof next.text === 'string'
             ? { kind: 'ready', transcript: next }
-            : { kind: 'error', message: 'The server sent an empty transcript.' },
+            : { kind: 'error', message: t('wf.terminal.emptyTranscript') },
         )
       } catch (e) {
         if (stopped) return
@@ -202,7 +204,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
           setTranscript({ kind: 'none' })
           return
         }
-        setTranscript({ kind: 'error', message: errorText(e, 'Failed to read the transcript') })
+        setTranscript({ kind: 'error', message: errorText(e, t('wf.terminal.readTranscriptFailed')) })
       }
     }
     void load()
@@ -264,17 +266,17 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
   let body: React.ReactNode
   let showsText = false
   if (mode === 'not-started') {
-    body = status('This step has not started.')
+    body = status(t('wf.terminal.notStarted'))
   } else if (mode === 'waiting') {
-    body = status("Waiting for the step's terminal.", Loader2, true)
+    body = status(t('wf.terminal.waiting'), Loader2, true)
   } else if (mode === 'no-terminal') {
-    body = status('No transcript was saved for this step.')
+    body = status(t('wf.terminal.noTranscript'))
   } else if (mode === 'live' && !screen) {
-    body = liveError ? alert(liveError) : status("Waiting for the step's terminal.", Loader2, true)
+    body = liveError ? alert(liveError) : status(t('wf.terminal.waiting'), Loader2, true)
   } else if (mode === 'transcript' && transcript.kind === 'loading') {
-    body = status('Loading the transcript...', Loader2, true)
+    body = status(t('wf.terminal.loadingTranscript'), Loader2, true)
   } else if (mode === 'transcript' && transcript.kind === 'none') {
-    body = status('No transcript was saved for this step.')
+    body = status(t('wf.terminal.noTranscript'))
   } else if (mode === 'transcript' && transcript.kind === 'error') {
     body = alert(transcript.message)
   } else {
@@ -285,7 +287,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
           ref={preRef}
           onScroll={onScroll}
           tabIndex={0}
-          aria-label={mode === 'live' ? `Live screen of step ${stepId}` : `Saved transcript of step ${stepId}`}
+          aria-label={mode === 'live' ? t('wf.terminal.liveScreenAria', { stepId }) : t('wf.terminal.transcriptAria', { stepId })}
           data-testid="step-terminal-text"
           className={
             isConsole
@@ -295,7 +297,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
         >
           {text || (
             <span className="italic text-gray-600">
-              {mode === 'live' ? 'Nothing on the screen yet.' : 'The transcript is empty.'}
+              {mode === 'live' ? t('wf.terminal.nothingOnScreen') : t('wf.terminal.transcriptEmpty')}
             </span>
           )}
         </pre>
@@ -307,12 +309,12 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
   }
 
   const updatedSeconds = receivedAt != null ? Math.max(0, Math.floor((now - receivedAt) / 1000)) : null
-  const liveLabel = activity === 'running' ? 'Live' : 'Terminal still open'
+  const liveLabel = activity === 'running' ? t('wf.terminal.live') : t('wf.terminal.stillOpen')
 
   if (isConsole) {
     return (
       <section
-        aria-label={`Terminal of step ${stepId}`}
+        aria-label={t('wf.terminal.sectionAria', { stepId })}
         className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-gray-800 bg-[#0b1016]"
         data-testid="step-terminal"
         data-mode={mode}
@@ -320,7 +322,9 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
       >
         <header className="flex shrink-0 items-center gap-3 border-b border-gray-800 bg-[#0d131b] px-4 py-2 text-xs text-gray-400">
           <TermIcon size={14} className="shrink-0 text-gray-500" aria-hidden="true" />
-          <span className="truncate font-mono text-gray-300">{terminalId ? `terminal ${terminalId}` : 'terminal'}</span>
+          <span className="truncate font-mono text-gray-300">
+            {terminalId ? t('wf.terminal.headerWithId', { id: terminalId }) : t('wf.terminal.headerPlain')}
+          </span>
           <span className="ml-auto" />
           {mode === 'live' && (
             <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-emerald-400">
@@ -330,22 +334,22 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
                 <span
                   className="tabular-nums"
                   data-testid="step-terminal-updated"
-                  title={screen?.captured_at ? `Captured at ${screen.captured_at}` : undefined}
+                  title={screen?.captured_at ? t('wf.terminal.capturedAt', { time: screen.captured_at }) : undefined}
                 >
-                  · updated {updatedSeconds} s ago
+                  {t('wf.terminal.updatedInline', { seconds: updatedSeconds })}
                 </span>
               )}
             </span>
           )}
-          {mode === 'transcript' && transcript.kind === 'ready' && <span className="shrink-0 text-gray-400">Saved transcript</span>}
-          {shown?.truncated && <Badge>Truncated</Badge>}
-          {shown?.redacted && <Badge>Secrets redacted</Badge>}
+          {mode === 'transcript' && transcript.kind === 'ready' && <span className="shrink-0 text-gray-400">{t('wf.terminal.savedTranscript')}</span>}
+          {shown?.truncated && <Badge>{t('wf.stepOutput.truncated')}</Badge>}
+          {shown?.redacted && <Badge>{t('wf.stepOutput.redacted')}</Badge>}
           <span
             className="inline-flex shrink-0 items-center gap-1 rounded-md border border-gray-700 px-2 py-0.5 text-[11px] text-gray-400"
-            title="This view reads the screen. It cannot type into the agent's terminal or resize it."
+            title={t('wf.terminal.watchOnlyTitle')}
             data-testid="step-terminal-watch-only"
           >
-            <Lock size={11} aria-hidden="true" /> Watch only
+            <Lock size={11} aria-hidden="true" /> {t('wf.terminal.watchOnly')}
           </span>
         </header>
         <div className={`relative min-h-0 flex-1 ${showsText ? '' : 'p-4'}`}>
@@ -356,7 +360,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
                 className="pointer-events-none absolute bottom-3 right-4 inline-flex items-center gap-1.5 rounded-full border border-blue-400/50 bg-[#10233f] px-3 py-1.5 text-xs font-semibold text-blue-200"
                 data-testid="step-terminal-following"
               >
-                <ArrowDown size={12} aria-hidden="true" /> Following the output
+                <ArrowDown size={12} aria-hidden="true" /> {t('wf.terminal.following')}
               </span>
             )
           ) : (
@@ -365,7 +369,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
               onClick={jumpToLatest}
               className="absolute bottom-3 right-4 inline-flex items-center gap-1.5 rounded-full border border-blue-400/50 bg-[#10233f] px-3 py-1.5 text-xs font-semibold text-blue-200 hover:bg-[#15305a]"
             >
-              <ArrowDown size={12} aria-hidden="true" /> Jump to latest
+              <ArrowDown size={12} aria-hidden="true" /> {t('wf.terminal.jumpToLatest')}
             </button>
           ))}
         </div>
@@ -375,7 +379,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
 
   return (
     <section
-      aria-label={`Terminal of step ${stepId}`}
+      aria-label={t('wf.terminal.sectionAria', { stepId })}
       className="overflow-hidden rounded-lg border border-gray-700/50 bg-[#0d1117]"
       data-testid="step-terminal"
       data-mode={mode}
@@ -392,14 +396,14 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
           <span
             className="text-gray-500 tabular-nums"
             data-testid="step-terminal-updated"
-            title={screen?.captured_at ? `Captured at ${screen.captured_at}` : undefined}
+            title={screen?.captured_at ? t('wf.terminal.capturedAt', { time: screen.captured_at }) : undefined}
           >
-            Updated {updatedSeconds} s ago
+            {t('wf.terminal.updated', { seconds: updatedSeconds })}
           </span>
         )}
-        {mode === 'transcript' && transcript.kind === 'ready' && <span className="text-gray-400">Saved transcript</span>}
-        {shown?.truncated && <Badge>Truncated</Badge>}
-        {shown?.redacted && <Badge>Secrets redacted</Badge>}
+        {mode === 'transcript' && transcript.kind === 'ready' && <span className="text-gray-400">{t('wf.terminal.savedTranscript')}</span>}
+        {shown?.truncated && <Badge>{t('wf.stepOutput.truncated')}</Badge>}
+        {shown?.redacted && <Badge>{t('wf.stepOutput.redacted')}</Badge>}
       </header>
       <div className="min-h-16 p-3">{body}</div>
     </section>

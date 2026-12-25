@@ -25,6 +25,7 @@ import { api, WorkflowDefRow, WorkflowSpec, WorkflowValidation } from '../../api
 import { useStore } from '../../store'
 import { DeleteWorkflowButton } from './DeleteWorkflowButton'
 import { WorkflowSpecViewer } from './WorkflowSpecViewer'
+import { t, useI18n } from '../../i18n'
 
 interface InputRow {
   key: string
@@ -66,7 +67,7 @@ export function coerceInput(row: InputRow): { value?: unknown; error?: string } 
       return { value: low === 'true' }
     case 'int':
       if (!low) return {}
-      return Number.isSafeInteger(int) ? { value: int } : { error: 'Must be a whole number' }
+      return Number.isSafeInteger(int) ? { value: int } : { error: t('wf.launcher.mustBeWhole') }
     case 'string':
     case 'path':
       return { value: row.value }
@@ -141,6 +142,7 @@ function saveLauncherDraft(d: LauncherDraft) {
 }
 
 export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, embedded = false }: WorkflowLauncherProps = {}) {
+  const { t } = useI18n()
   const startWorkflowRun = useStore(s => s.startWorkflowRun)
   const showNotice = useStore(s => s.showWorkflowNotice)
 
@@ -193,7 +195,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
     try {
       setValidation(await api.validateWorkflow(def.source_path))
     } catch (e: any) {
-      setValidation({ status: 'fail', errors: [e?.detail || e?.message || 'Validation request failed'] })
+      setValidation({ status: 'fail', errors: [e?.detail || e?.message || t('wf.launcher.validationRequestFailed')] })
     } finally {
       setValidating(false)
     }
@@ -224,7 +226,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
       const result = await api.getWorkflowSpec(selected)
       if (request === specRequest.current) setSpec(result)
     } catch (e: any) {
-      if (request === specRequest.current) setSpecError(e?.detail || e?.message || 'Failed to load the workflow spec')
+      if (request === specRequest.current) setSpecError(e?.detail || e?.message || t('wf.launcher.specLoadFailed'))
     } finally {
       if (request === specRequest.current) setLoadingSpec(false)
     }
@@ -252,7 +254,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
         }
       })
       .catch((e: any) => {
-        if (!cancelled) setLoadError(e?.detail || e?.message || 'Failed to load workflows')
+        if (!cancelled) setLoadError(e?.detail || e?.message || t('wf.launcher.loadFailed'))
       })
     return () => { cancelled = true }
   }, [open, selected, reloadKey, listVersion])
@@ -338,7 +340,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
       setPendingApproval(null)
       await run()
     } catch (e: any) {
-      showNotice({ type: 'error', message: e?.detail || e?.message || 'Failed to approve plan' })
+      showNotice({ type: 'error', message: e?.detail || e?.message || t('wf.launcher.approveFailed') })
     } finally {
       setSubmitting(false)
     }
@@ -354,7 +356,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
           className="flex w-full items-center gap-2 text-sm font-semibold text-gray-300"
         >
           {open ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-          Run a workflow
+          {t('wf.launcher.toggle')}
         </button>
       )}
 
@@ -364,13 +366,13 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
             <p className="text-sm text-red-400" role="alert">{loadError}</p>
           ) : workflows.length === 0 && !embedded ? (
             <p className="text-sm text-gray-500">
-              No stored workflows yet. Create one with New workflow, or author one with the workflow agent, and it appears here.
+              {t('wf.launcher.empty')}
             </p>
           ) : (
             <>
               {!embedded && (
                 <label className="block">
-                  <span className="text-xs text-gray-400">Workflow</span>
+                  <span className="text-xs text-gray-400">{t('wf.launcher.workflowLabel')}</span>
                   <select
                     value={selected}
                     onChange={e => pickWorkflow(e.target.value)}
@@ -389,10 +391,10 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                     <button
                       type="button"
                       onClick={() => onEdit(selectedDef.name)}
-                      aria-label={`Edit workflow ${selectedDef.name}`}
+                      aria-label={t('wf.launcher.editAria', { name: selectedDef.name })}
                       className="inline-flex items-center gap-1 rounded-lg border border-gray-700 px-2 py-1 text-xs text-gray-200 hover:bg-gray-800"
                     >
-                      <Pencil size={13} aria-hidden="true" /> Edit
+                      <Pencil size={13} aria-hidden="true" /> {t('wf.launcher.edit')}
                     </button>
                   )}
                   <DeleteWorkflowButton name={selectedDef.name} onDeleted={() => setListVersion(v => v + 1)} />
@@ -401,50 +403,58 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
 
               {embedded && pristine.current && inputs.length === 1 && !inputs[0].key && !inputs[0].value ? (
                 <p className="text-xs text-gray-500" data-testid="run-form-no-inputs">
-                  This workflow declares no inputs.{' '}
+                  {t('wf.launcher.noInputs')}{' '}
                   <button type="button" onClick={() => edited(rows => [...rows])} className="text-gray-300 underline-offset-2 hover:underline">
-                    Add an input
+                    {t('wf.launcher.addAnInput')}
                   </button>
                 </p>
               ) : (
               <div>
-                <span className="text-xs text-gray-400">Inputs</span>
+                <span className="text-xs text-gray-400">{t('wf.launcher.inputsLabel')}</span>
                 <div className="mt-1 space-y-1.5">
                   {inputs.map((row, i) => (
                     <div key={i}>
                       <div className="flex items-center gap-1.5">
                         <input
-                          aria-label={`Input ${i + 1} name`}
+                          aria-label={t('wf.launcher.inputNameAria', { n: i + 1 })}
                           value={row.key}
                           onChange={e => setRow(i, { key: e.target.value })}
-                          placeholder="name"
+                          placeholder={t('wf.launcher.inputNamePlaceholder')}
                           className="w-28 shrink-0 rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 text-sm text-gray-200 font-mono"
                         />
                         {row.type === 'bool' ? (
                           <label className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1 text-sm text-gray-300">
                             <input
                               type="checkbox"
-                              aria-label={`Input ${i + 1} value`}
+                              aria-label={t('wf.launcher.inputValueAria', { n: i + 1 })}
                               checked={row.value.trim().toLowerCase() === 'true'}
                               onChange={e => setRow(i, { value: e.target.checked ? 'true' : 'false' })}
                             />
-                            <span className="text-xs text-gray-500">{row.required ? 'bool, required' : 'bool'}</span>
+                            <span className="text-xs text-gray-500">{row.required ? t('wf.launcher.boolRequired') : 'bool'}</span>
                           </label>
                         ) : (
                           <input
-                            aria-label={`Input ${i + 1} value`}
+                            aria-label={t('wf.launcher.inputValueAria', { n: i + 1 })}
                             aria-invalid={!!coerced[i].error}
                             inputMode={row.type === 'int' ? 'numeric' : undefined}
                             value={row.value}
                             onChange={e => setRow(i, { value: e.target.value })}
-                            placeholder={row.required ? `value (required${row.type ? `, ${row.type}` : ''})` : row.type ? `value (${row.type})` : 'value'}
+                            placeholder={
+                              row.required
+                                ? row.type
+                                  ? t('wf.launcher.valueRequiredTyped', { type: row.type })
+                                  : t('wf.launcher.valueRequired')
+                                : row.type
+                                  ? t('wf.launcher.valueTyped', { type: row.type })
+                                  : t('wf.launcher.value')
+                            }
                             className={`min-w-0 flex-1 rounded-lg border bg-gray-900 px-2 py-1 text-sm text-gray-200 ${coerced[i].error ? 'border-red-700' : 'border-gray-700'}`}
                           />
                         )}
                         <button
                           type="button"
                           onClick={() => removeRow(i)}
-                          aria-label={`Remove input ${i + 1}`}
+                          aria-label={t('wf.launcher.removeInputAria', { n: i + 1 })}
                           className="shrink-0 p-1 text-gray-500 hover:text-red-400"
                         >
                           <X size={14} aria-hidden="true" />
@@ -460,7 +470,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                     onClick={addRow}
                     className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200"
                   >
-                    <Plus size={13} aria-hidden="true" /> Add input
+                    <Plus size={13} aria-hidden="true" /> {t('wf.launcher.addInput')}
                   </button>
                 </div>
               </div>
@@ -468,22 +478,22 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
 
               {embedded ? (
                 <details className="text-xs text-gray-500" open={runId ? true : undefined}>
-                  <summary className="cursor-pointer select-none hover:text-gray-300">Run id (optional)</summary>
+                  <summary className="cursor-pointer select-none hover:text-gray-300">{t('wf.launcher.runIdOptional')}</summary>
                   <input
-                    aria-label="Run id"
+                    aria-label={t('wf.launcher.runIdAria')}
                     value={runId}
                     onChange={e => setRunId(e.target.value)}
-                    placeholder="auto-generated"
+                    placeholder={t('wf.launcher.runIdPlaceholder')}
                     className="mt-1 w-full rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 text-sm text-gray-200 font-mono"
                   />
                 </details>
               ) : (
                 <label className="block">
-                  <span className="text-xs text-gray-400">Run id (optional)</span>
+                  <span className="text-xs text-gray-400">{t('wf.launcher.runIdOptional')}</span>
                   <input
                     value={runId}
                     onChange={e => setRunId(e.target.value)}
-                    placeholder="auto-generated"
+                    placeholder={t('wf.launcher.runIdPlaceholder')}
                     className="mt-1 w-full rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 text-sm text-gray-200 font-mono"
                   />
                 </label>
@@ -499,7 +509,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                   className="col-span-2 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {submitting ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-                  Run workflow
+                  {t('wf.launcher.runWorkflow')}
                 </button>
                 <button
                   type="button"
@@ -508,7 +518,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                   className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-gray-700 px-3 py-1.5 text-sm text-gray-200 hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {validating ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ListChecks size={14} aria-hidden="true" />}
-                  Validate
+                  {t('wf.launcher.validate')}
                 </button>
                 <button
                   ref={viewSpecRef}
@@ -518,7 +528,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                   className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-gray-700 px-3 py-1.5 text-sm text-gray-200 hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <FileCode size={14} aria-hidden="true" />
-                  View spec
+                  {t('wf.launcher.viewSpec')}
                 </button>
               </div>
 
@@ -538,11 +548,18 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                   className={`rounded-lg border p-2 text-xs ${validation.status === 'fail' ? 'border-red-800/60 text-red-300' : 'border-emerald-800/60 text-emerald-300'}`}
                 >
                   <p className="font-medium">
-                    {validation.status === 'fail' ? 'Validation failed' : 'Valid'}
-                    {validation.findings?.length ? ` — ${validation.findings.length} finding${validation.findings.length > 1 ? 's' : ''}` : ''}
+                    {validation.status === 'fail' ? t('wf.launcher.validationFailed') : t('wf.launcher.valid')}
+                    {validation.findings?.length
+                      ? validation.findings.length === 1
+                        ? t('wf.launcher.findings.one')
+                        : t('wf.launcher.findings.other', { count: validation.findings.length })
+                      : ''}
                   </p>
                   {[...validation.errors.map(e => ({ key: `e:${e}`, text: e })),
-                    ...(validation.findings ?? []).map((f, i) => ({ key: `f:${i}`, text: `line ${f.line} [${f.severity}] ${f.rule_id}: ${f.message}` })),
+                    ...(validation.findings ?? []).map((f, i) => ({
+                      key: `f:${i}`,
+                      text: t('wf.launcher.findingRow', { line: f.line, severity: f.severity, ruleId: f.rule_id, message: f.message }),
+                    })),
                   ].map(row => <p key={row.key} className="mt-1 font-mono text-gray-300">{row.text}</p>)}
                 </div>
               )}
@@ -550,11 +567,10 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
               {pendingApproval && (
                 <div role="alert" className="rounded-lg border border-amber-700/60 bg-amber-950/30 p-3 space-y-2">
                   <p className="text-sm text-amber-200">
-                    This workflow plan needs your approval before it can run. Approving covers this
-                    script with exactly these inputs; changing either needs a new approval.
+                    {t('wf.launcher.approvalMessage')}
                   </p>
                   <p className="text-xs text-gray-400">
-                    Plan id: <code className="break-all font-mono text-gray-300">{pendingApproval.planId}</code>
+                    {t('wf.launcher.planId')} <code className="break-all font-mono text-gray-300">{pendingApproval.planId}</code>
                   </p>
                   <div className="flex gap-2">
                     <button
@@ -564,7 +580,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                       className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {submitting ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ShieldCheck size={14} aria-hidden="true" />}
-                      Approve &amp; run
+                      {t('wf.launcher.approveAndRun')}
                     </button>
                     <button
                       type="button"
@@ -572,7 +588,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                       disabled={submitting}
                       className="rounded-lg px-3 py-1.5 text-sm text-gray-400 hover:text-gray-200"
                     >
-                      Not now
+                      {t('wf.launcher.notNow')}
                     </button>
                   </div>
                 </div>

@@ -32,6 +32,7 @@ import { WorkflowNoticeBar } from './workflow/WorkflowNoticeBar'
 import { shortRunId } from './workflow/runPage'
 import { useFillHeight } from './workflow/runPageParts'
 import { ErrorBoundary } from './ErrorBoundary'
+import { useI18n } from '../i18n'
 
 type BuilderTarget = { mode: 'create' } | { mode: 'edit'; name: string }
 
@@ -46,6 +47,7 @@ export function WorkflowsPanel() {
 }
 
 function WorkflowsPage() {
+  const { t } = useI18n()
   const runs = useStore(s => s.workflowRuns)
   const selectedRun = useStore(s => s.selectedRun)
   const selectedRunId = useStore(s => s.selectedRunId)
@@ -70,7 +72,7 @@ function WorkflowsPage() {
     let cancelled = false
     api.listWorkflows()
       .then(rows => { if (!cancelled) { setDefs(rows); setDefsError(null) } })
-      .catch((e: any) => { if (!cancelled) setDefsError(e?.detail || e?.message || 'Failed to load workflows') })
+      .catch((e: any) => { if (!cancelled) setDefsError(e?.detail || e?.message || t('wf.panel.loadFailed')) })
       .finally(() => { if (!cancelled) setDefsLoading(false) })
     return () => { cancelled = true }
   }, [reloadKey])
@@ -86,8 +88,8 @@ function WorkflowsPage() {
     setSelected(name)
     showNotice(
       result?.status === 'pass_reserved'
-        ? { type: 'info', message: `Saved ${name}. It uses call types that are not built yet, so a run is refused until they are built.` }
-        : { type: 'success', message: `Saved workflow ${name}` },
+        ? { type: 'info', message: t('wf.panel.savedReserved', { name }) }
+        : { type: 'success', message: t('wf.panel.saved', { name }) },
     )
   }
 
@@ -177,7 +179,7 @@ function WorkflowsPage() {
           onOpenRun={id => void selectWorkflowRun(id)}
           onUpgraded={name => {
             setReloadKey(k => k + 1)
-            showNotice({ type: 'success', message: `Upgraded ${name} to the current workflow format` })
+            showNotice({ type: 'success', message: t('wf.panel.upgraded', { name }) })
           }}
         />
       ) : (
@@ -187,7 +189,7 @@ function WorkflowsPage() {
           ) : (
             <>
               <Inbox size={24} className="text-gray-600" aria-hidden="true" />
-              {defsLoading || loading ? 'Loading workflows…' : 'No workflows yet. Create one with New workflow.'}
+              {defsLoading || loading ? t('wf.panel.loading') : t('wf.panel.empty')}
             </>
           )}
         </section>
@@ -212,6 +214,7 @@ function RunPagePending({
   onBack: () => void
   onRetry: () => void
 }) {
+  const { t } = useI18n()
   const ref = useRef<HTMLDivElement>(null)
   const height = useFillHeight(ref)
   return (
@@ -229,19 +232,19 @@ function RunPagePending({
         {error ? (
           <div role="alert" className="flex flex-col items-center gap-3 text-sm text-red-300">
             <span className="inline-flex items-center gap-2">
-              <AlertCircle size={16} aria-hidden="true" /> Could not load run {runId}: {error}
+              <AlertCircle size={16} aria-hidden="true" /> {t('wf.panel.loadRunError', { runId, error })}
             </span>
             <button
               type="button"
               onClick={onRetry}
               className="rounded-lg border border-gray-700 px-3 py-1.5 text-xs text-gray-200 hover:bg-gray-800"
             >
-              Try again
+              {t('wf.panel.tryAgain')}
             </button>
           </div>
         ) : (
           <div role="status" className="inline-flex items-center gap-2 text-sm text-gray-400">
-            <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" /> Loading run…
+            <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" /> {t('wf.panel.loadingRun')}
           </div>
         )}
       </div>

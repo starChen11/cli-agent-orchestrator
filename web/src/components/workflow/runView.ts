@@ -7,6 +7,7 @@
 
 import type { WorkflowEvent } from '../../api'
 import { parseServerTime } from '../../time'
+import { t, type MessageKey } from '../../i18n'
 
 /** Step states that mean the step is in progress. `retried` is the fold's "running again after a failed attempt". */
 export const ACTIVE_STEP_STATES: ReadonlySet<string> = new Set(['running', 'retried'])
@@ -92,15 +93,15 @@ export function stepTerminalId(
 /** A duration in whole seconds, as "12 s", "2 min 5 s" or "1 h 4 min". */
 export function formatDuration(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds))
-  if (s < 60) return `${s} s`
+  if (s < 60) return t('wf.duration.seconds', { s })
   if (s < 3600) {
     const m = Math.floor(s / 60)
     const rest = s % 60
-    return rest === 0 ? `${m} min` : `${m} min ${rest} s`
+    return rest === 0 ? t('wf.duration.minutes', { m }) : t('wf.duration.minutesSeconds', { m, s: rest })
   }
   const h = Math.floor(s / 3600)
   const m = Math.floor((s % 3600) / 60)
-  return m === 0 ? `${h} h` : `${h} h ${m} min`
+  return m === 0 ? t('wf.duration.hours', { h }) : t('wf.duration.hoursMinutes', { h, m })
 }
 
 /** Whole seconds from `startMs` to `endMs`, or null when either is unknown or the end is earlier. */
@@ -141,19 +142,19 @@ export function eventOutcome(ev: WorkflowEvent): string | null {
   }
 }
 
-const RUN_OUTCOME_WORDS: Record<string, string> = {
-  'run.completed': 'completed',
-  'run.failed': 'failed',
-  'run.cancelled': 'cancelled',
+const RUN_OUTCOME_KEYS: Record<string, MessageKey> = {
+  'run.completed': 'wf.event.runOutcome.completed',
+  'run.failed': 'wf.event.runOutcome.failed',
+  'run.cancelled': 'wf.event.runOutcome.cancelled',
 }
 
 /** Why a step was skipped, in plain words, by the reason its `step.skipped` event names. */
-const SKIP_REASON_PHRASES: Record<string, string> = {
-  upstream_halt: 'an earlier step stopped the run',
-  cancelled: 'the run was cancelled',
-  condition_false: 'its condition was false',
-  upstream_skipped: "it uses a skipped step's answer",
-  not_on_path: 'the workflow took another path',
+const SKIP_REASON_KEYS: Record<string, MessageKey> = {
+  upstream_halt: 'wf.event.skipReason.upstream_halt',
+  cancelled: 'wf.event.skipReason.cancelled',
+  condition_false: 'wf.event.skipReason.condition_false',
+  upstream_skipped: 'wf.event.skipReason.upstream_skipped',
+  not_on_path: 'wf.event.skipReason.not_on_path',
 }
 
 /**
@@ -170,39 +171,43 @@ export function eventLabels(events: WorkflowEvent[], runStartedAt?: string | nul
   let runStart: number | null = eventTimeMs(runStartedAt)
   return events.map(ev => {
     const at = eventTimeMs(ev.ts)
-    const attempt = ev.attempt != null ? `Attempt ${ev.attempt}` : 'Attempt'
+    const attempt = ev.attempt != null ? t('wf.event.attemptWithNum', { n: ev.attempt }) : t('wf.event.attempt')
     switch (ev.event_type) {
       case 'step.started':
         if (ev.step_id) stepStarts.set(ev.step_id, at)
-        return 'Step started'
+        return t('wf.event.stepStarted')
       case 'step.attempt.started':
-        return `${attempt} started`
+        return t('wf.event.attemptStarted', { attempt })
       case 'terminal.created':
-        return 'Terminal opened'
+        return t('wf.event.terminalOpened')
       case 'step.attempt.failed':
-        return ev.error_kind ? `${attempt} failed (${ev.error_kind})` : `${attempt} failed`
+        return ev.error_kind
+          ? t('wf.event.attemptFailedKind', { attempt, kind: ev.error_kind })
+          : t('wf.event.attemptFailed', { attempt })
       case 'step.completed': {
         const s = secondsBetween(ev.step_id ? stepStarts.get(ev.step_id) : null, at)
-        return s != null ? `Step completed in ${formatDuration(s)}` : 'Step completed'
+        return s != null ? t('wf.event.stepCompletedIn', { duration: formatDuration(s) }) : t('wf.event.stepCompleted')
       }
       case 'step.failed':
-        return 'Step failed'
-      case 'step.skipped':
-        if (!ev.reason) return 'Step skipped'
-        return `Step skipped (${SKIP_REASON_PHRASES[ev.reason] ?? ev.reason})`
+        return t('wf.event.stepFailed')
+      case 'step.skipped': {
+        if (!ev.reason) return t('wf.event.stepSkipped')
+        const reasonKey = SKIP_REASON_KEYS[ev.reason]
+        return t('wf.event.stepSkippedReason', { reason: reasonKey ? t(reasonKey) : ev.reason })
+      }
       case 'run.started':
         if (at != null) runStart = at
         return ev.event_type
       case 'run.completed':
       case 'run.failed':
       case 'run.cancelled': {
-        const word = RUN_OUTCOME_WORDS[ev.event_type]
+        const word = t(RUN_OUTCOME_KEYS[ev.event_type])
         const s = secondsBetween(runStart, at)
         // A resume records no run.started, so a later outcome has no known
         // start: counting from the first start would include the time the run
         // sat stopped.
         runStart = null
-        return s != null ? `Run ${word} in ${formatDuration(s)}` : `Run ${word}`
+        return s != null ? t('wf.event.runOutcomeIn', { word, duration: formatDuration(s) }) : t('wf.event.runOutcome', { word })
       }
       default:
         return ev.event_type

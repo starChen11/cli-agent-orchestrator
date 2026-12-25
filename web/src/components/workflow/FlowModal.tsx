@@ -23,6 +23,7 @@ import {
 import { formatAgo } from './libraryModel'
 import { runCue } from './stateCues'
 import { shortRunId, skipReason } from './runPage'
+import { useI18n, type MessageKey } from '../../i18n'
 
 /** How many recent runs the history strip offers. */
 export const FLOW_RUNS = 5
@@ -61,16 +62,17 @@ interface FlowModalProps {
   returnFocusRef?: RefObject<HTMLElement | null>
 }
 
-const BADGE: Record<FlowState, { text: string; cls: string }> = {
-  run: { text: 'ran', cls: 'bg-emerald-500/15 text-emerald-300' },
-  fail: { text: 'failed', cls: 'bg-red-500/15 text-red-300' },
-  skip: { text: 'skipped', cls: 'bg-gray-800 text-gray-400' },
-  none: { text: 'not reached', cls: 'bg-gray-800 text-gray-500' },
+const BADGE_KEYS: Record<FlowState, { textKey: MessageKey; cls: string }> = {
+  run: { textKey: 'wf.flowModal.badge.run', cls: 'bg-emerald-500/15 text-emerald-300' },
+  fail: { textKey: 'wf.flowModal.badge.fail', cls: 'bg-red-500/15 text-red-300' },
+  skip: { textKey: 'wf.flowModal.badge.skip', cls: 'bg-gray-800 text-gray-400' },
+  none: { textKey: 'wf.flowModal.badge.none', cls: 'bg-gray-800 text-gray-500' },
 }
 
 const BAR: Record<FlowState, string> = { run: 'bg-emerald-500', fail: 'bg-red-400', skip: 'bg-gray-700', none: 'bg-gray-800' }
 
 export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnFocusRef }: FlowModalProps) {
+  const { t } = useI18n()
   const recent = runs.slice(0, FLOW_RUNS)
   const [mode, setMode] = useState<'whatif' | 'history'>('whatif')
   const [tried, setTried] = useState<Record<string, string | null>>(() =>
@@ -178,17 +180,22 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
   return (
     // z-[60]: above the Workflows message bar (z-[55]), which sits over the other
     // dialogs on purpose but would cover this one's canvas.
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label={`Flow of ${name}`}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label={t('wf.flowModal.aria', { name })}>
       <div className="absolute inset-0 bg-black/70" onClick={onClose} data-testid="flow-backdrop" />
       <div className="relative flex h-full max-h-[56rem] w-full max-w-[96rem] flex-col overflow-hidden rounded-2xl border border-gray-700 bg-[#0d131d] shadow-2xl">
         <header className="flex flex-wrap items-center gap-3 border-b border-gray-800 px-5 py-3">
           <h2 className="text-lg font-bold text-white">{name}</h2>
           <span className="rounded-md bg-gray-800 px-1.5 py-0.5 font-mono text-[11px] text-gray-400">{kind}</span>
           <span className="text-xs text-gray-500">
-            Flow · {model.order.length} step{model.order.length === 1 ? '' : 's'} · {model.decisions.length} decision{model.decisions.length === 1 ? '' : 's'}
+            {t('wf.flowModal.meta', {
+              steps: model.order.length,
+              stepWord: model.order.length === 1 ? t('wf.flowModal.step.one') : t('wf.flowModal.step.other'),
+              decisions: model.decisions.length,
+              decisionWord: model.decisions.length === 1 ? t('wf.flowModal.decision.one') : t('wf.flowModal.decision.other'),
+            })}
           </span>
           <span className="flex-1" />
-          <div role="group" aria-label="Flow mode" className="inline-flex overflow-hidden rounded-lg border border-gray-700 text-xs">
+          <div role="group" aria-label={t('wf.flowModal.modeAria')} className="inline-flex overflow-hidden rounded-lg border border-gray-700 text-xs">
             {(['whatif', 'history'] as const).map(m => (
               <button
                 key={m}
@@ -198,12 +205,12 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
                 onClick={() => setMode(m)}
                 className={`px-3 py-1.5 disabled:opacity-40 ${mode === m ? 'bg-gray-800 text-gray-100' : 'text-gray-400 hover:text-gray-200'}`}
               >
-                {m === 'whatif' ? 'What if' : 'Run history'}
+                {m === 'whatif' ? t('wf.flowModal.modeWhatIf') : t('wf.flowModal.modeHistory')}
               </button>
             ))}
           </div>
           {mode === 'whatif' && model.variables.map(v => (
-            <div key={v.key} role="group" aria-label={`Try a value for ${v.field}`} className="flex items-center gap-1.5">
+            <div key={v.key} role="group" aria-label={t('wf.flowModal.tryValueAria', { field: v.field })} className="flex items-center gap-1.5">
               <span className="font-mono text-xs text-gray-400">{v.field} =</span>
               {v.choices.map(c => {
                 const on = tried[v.key] === c.value
@@ -225,11 +232,11 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
           ))}
           {mode === 'history' && selectedRun && (
             <span className="text-xs text-gray-400">
-              Showing <span className="font-mono text-gray-200">{shortRunId(selectedRun.run_id)}</span>{' '}
+              {t('wf.flowModal.showing')} <span className="font-mono text-gray-200">{shortRunId(selectedRun.run_id)}</span>{' '}
               <span className={runCue(selectedRun.state).color}>{runCue(selectedRun.state).label}</span>
             </span>
           )}
-          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close flow" className="ml-1 rounded p-1 text-gray-400 hover:text-gray-200">
+          <button ref={closeRef} type="button" onClick={onClose} aria-label={t('wf.flowModal.closeAria')} className="ml-1 rounded p-1 text-gray-400 hover:text-gray-200">
             <X size={18} aria-hidden="true" />
           </button>
         </header>
@@ -250,10 +257,10 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
           data-testid="flow-canvas"
         >
           <p className="pointer-events-none absolute left-4 top-3 z-10 text-[11.5px] text-gray-500">
-            {mode === 'whatif' ? 'Pick a value to see which steps run.' : 'The path the selected run took.'} Hover a step for details. Drag to pan, scroll to zoom.
+            {mode === 'whatif' ? t('wf.flowModal.hintWhatIf') : t('wf.flowModal.hintHistory')} {t('wf.flowModal.hintCommon')}
           </p>
           {model.order.length === 0 ? (
-            <p className="flex h-full items-center justify-center text-sm text-gray-500">This workflow has no steps to draw.</p>
+            <p className="flex h-full items-center justify-center text-sm text-gray-500">{t('wf.flowModal.noSteps')}</p>
           ) : (
             <div className="absolute left-0 top-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
               <FlowDiagram
@@ -266,8 +273,11 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
                 badge={id => {
                   const st = states[id]
                   if (!st) return null
-                  const b = mode === 'whatif' && st !== 'fail' ? { ...BADGE[st], text: st === 'run' ? 'would run' : 'would be skipped' } : BADGE[st]
-                  return <span className={`rounded-full px-1.5 py-px text-[10px] normal-case tracking-normal ${b.cls}`}>{b.text}</span>
+                  const b = BADGE_KEYS[st]
+                  const text = mode === 'whatif' && st !== 'fail'
+                    ? (st === 'run' ? t('wf.flowModal.badge.wouldRun') : t('wf.flowModal.badge.wouldSkip'))
+                    : t(b.textKey)
+                  return <span className={`rounded-full px-1.5 py-px text-[10px] normal-case tracking-normal ${b.cls}`}>{text}</span>
                 }}
               >
               </FlowDiagram>
@@ -288,42 +298,44 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
                 </div>
                 {cardGuard && (
                   <p className="mt-1.5 text-gray-400">
-                    Runs if <span className="font-mono text-gray-200">{conditionWords(cardGuard)}</span>
-                    <span className="text-gray-500"> (from {cardGuard.stepId})</span>
+                    {t('wf.flowModal.runsIf')} <span className="font-mono text-gray-200">{conditionWords(cardGuard)}</span>
+                    <span className="text-gray-500">{t('wf.flowModal.fromStep', { stepId: cardGuard.stepId })}</span>
                   </p>
                 )}
                 {route && (
                   <p className="mt-1.5 text-gray-400">
-                    Reached when <span className="font-mono text-gray-200">{route.decision.stepId}</span> decides{' '}
+                    {t('wf.flowModal.reachedWhenPrefix')} <span className="font-mono text-gray-200">{route.decision.stepId}</span> {t('wf.flowModal.decides')}{' '}
                     <span className="font-mono text-gray-200">{route.kase.label}</span>
                   </p>
                 )}
                 {cardStep.prompt && <p className="mt-1.5 line-clamp-4 whitespace-pre-line text-gray-300">{cardStep.prompt}</p>}
                 <p className="mt-1.5 text-gray-500">
-                  {params.length ? `${params.length} param${params.length === 1 ? '' : 's'}: ${params.join(', ')}` : 'No params'}
+                  {params.length
+                    ? t(params.length === 1 ? 'wf.flowModal.params.one' : 'wf.flowModal.params.other', { count: params.length, names: params.join(', ') })
+                    : t('wf.flowModal.noParams')}
                   {' · '}
-                  {cardStep.on_failure === 'continue' ? 'continues on failure' : 'halts the run on failure'}
+                  {cardStep.on_failure === 'continue' ? t('wf.flowModal.continuesOnFailure') : t('wf.flowModal.haltsOnFailure')}
                 </p>
-                {pinned === cardId && <p className="mt-1.5 text-[11px] text-gray-600">Pinned. Click the step again to unpin.</p>}
+                {pinned === cardId && <p className="mt-1.5 text-[11px] text-gray-600">{t('wf.flowModal.pinned')}</p>}
               </div>
             )
           })()}
           <div className="absolute bottom-3 left-4 z-10 flex gap-4 rounded-lg border border-gray-800 bg-[#0d131d]/90 px-3 py-1.5 text-[11.5px] text-gray-400">
-            <span className="text-emerald-300">━ {mode === 'whatif' ? 'would run' : 'ran'}</span>
-            <span>┅ skipped</span>
-            {mode === 'history' && <span className="text-red-300">▮ failed</span>}
+            <span className="text-emerald-300">━ {mode === 'whatif' ? t('wf.flowModal.legendWouldRun') : t('wf.flowModal.legendRan')}</span>
+            <span>┅ {t('wf.flowModal.legendSkipped')}</span>
+            {mode === 'history' && <span className="text-red-300">▮ {t('wf.flowModal.legendFailed')}</span>}
           </div>
           <div className="absolute bottom-3 right-4 z-10 flex flex-col overflow-hidden rounded-lg border border-gray-700 bg-[#0f1622] text-gray-300">
-            <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1.2)} className="grid h-8 w-8 place-items-center border-b border-gray-800 hover:bg-gray-800"><Plus size={14} aria-hidden="true" /></button>
-            <button type="button" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.2)} className="grid h-8 w-8 place-items-center border-b border-gray-800 hover:bg-gray-800"><Minus size={14} aria-hidden="true" /></button>
-            <button type="button" aria-label="Fit to view" onClick={fit} className="grid h-8 w-8 place-items-center hover:bg-gray-800"><Maximize2 size={13} aria-hidden="true" /></button>
+            <button type="button" aria-label={t('wf.flowModal.zoomInAria')} onClick={() => zoomBy(1.2)} className="grid h-8 w-8 place-items-center border-b border-gray-800 hover:bg-gray-800"><Plus size={14} aria-hidden="true" /></button>
+            <button type="button" aria-label={t('wf.flowModal.zoomOutAria')} onClick={() => zoomBy(1 / 1.2)} className="grid h-8 w-8 place-items-center border-b border-gray-800 hover:bg-gray-800"><Minus size={14} aria-hidden="true" /></button>
+            <button type="button" aria-label={t('wf.flowModal.fitAria')} onClick={fit} className="grid h-8 w-8 place-items-center hover:bg-gray-800"><Maximize2 size={13} aria-hidden="true" /></button>
           </div>
         </div>
 
         <footer className="flex flex-wrap items-center gap-2.5 border-t border-gray-800 bg-[#0f141d] px-5 py-3">
-          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Recent runs</span>
+          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500">{t('wf.flowModal.recentRuns')}</span>
           {recent.length === 0 ? (
-            <span className="text-xs text-gray-500">This workflow has not run yet.</span>
+            <span className="text-xs text-gray-500">{t('wf.flowModal.neverRun')}</span>
           ) : (
             recent.map(r => {
               const insp = inspections[r.run_id]
@@ -335,7 +347,7 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
                   key={r.run_id}
                   type="button"
                   aria-pressed={on}
-                  aria-label={`Show the path of run ${shortRunId(r.run_id)}, ${cue.label}`}
+                  aria-label={t('wf.flowModal.showRunPathAria', { id: shortRunId(r.run_id), state: cue.label })}
                   onClick={() => { setRunId(r.run_id); setMode('history') }}
                   data-testid={`flow-run-${r.run_id}`}
                   className={`min-w-[10rem] rounded-lg border px-2.5 py-1.5 text-left text-xs ${on ? 'border-sky-500/60 bg-sky-950/30' : 'border-gray-700 hover:bg-gray-800/50'}`}
@@ -359,7 +371,7 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
               onClick={() => onOpenRun(selectedRun.run_id)}
               className="ml-auto rounded-lg border border-gray-700 px-2.5 py-1.5 text-xs text-gray-200 hover:bg-gray-800"
             >
-              Open this run ↗
+              {t('wf.flowModal.openRun')}
             </button>
           )}
         </footer>

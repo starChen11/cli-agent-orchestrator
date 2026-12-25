@@ -7,6 +7,7 @@ import { StatusBadge } from '../StatusBadge'
 import { TerminalView } from '../TerminalView'
 import { LatestOutput } from './LatestOutput'
 import { MessageBar } from './MessageBar'
+import { useI18n } from '../../i18n'
 
 // One agent, for reading and replying on a phone (`#/agent/<id>`): who it is
 // and its status, its latest output as plain text, and a message or answer bar.
@@ -20,6 +21,7 @@ interface AgentDetailProps {
 }
 
 export function AgentDetail({ terminalId, onBack }: AgentDetailProps) {
+  const { t } = useI18n()
   const viewport = useVisualViewport()
   const [terminal, setTerminal] = useState<Terminal | null>(null)
   const [gone, setGone] = useState(false)
@@ -58,19 +60,19 @@ export function AgentDetail({ terminalId, onBack }: AgentDetailProps) {
   return (
     <section
       role="region"
-      aria-label={`Agent ${name}`}
+      aria-label={t('mobile.agentDetail.aria', { name })}
       className="fixed inset-x-0 z-[45] flex flex-col bg-[#0f0f14] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-gray-200"
       style={{ top: `${viewport.offsetTop}px`, height: `${viewport.height}px` }}
     >
       <header className="flex shrink-0 items-center gap-2 border-b border-gray-800 bg-gray-900 px-2 pt-[env(safe-area-inset-top)]">
-        <button type="button" aria-label="Back" onClick={onBack}
+        <button type="button" aria-label={t('mobile.agentDetail.back')} onClick={onBack}
           className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-gray-300 active:bg-gray-800">
           <ArrowLeft size={22} aria-hidden="true" />
         </button>
         <div className="min-w-0 flex-1 py-1.5">
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="truncate text-lg font-semibold text-white">{name}</h2>
-            {terminal?.ephemeral === true && <span className="text-[10px] text-amber-300">ephemeral</span>}
+            {terminal?.ephemeral === true && <span className="text-[10px] text-amber-300">{t('mobile.agentDetail.ephemeral')}</span>}
             {terminal && <StatusBadge status={terminal.status} />}
           </div>
           {terminal && !compact && (
@@ -80,18 +82,18 @@ export function AgentDetail({ terminalId, onBack }: AgentDetailProps) {
           )}
         </div>
         {!gone && (
-          <button type="button" aria-label="Live terminal" onClick={() => setLive(true)}
+          <button type="button" aria-label={t('mobile.agentDetail.liveTerminal')} onClick={() => setLive(true)}
             className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-gray-300 active:bg-gray-800">
             <Monitor size={18} aria-hidden="true" />
-            <span className="max-sm:sr-only">Live terminal</span>
+            <span className="max-sm:sr-only">{t('mobile.agentDetail.liveTerminal')}</span>
           </button>
         )}
       </header>
 
       {gone ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-          <p className="text-base text-gray-300">Agent not found or no longer running. Go Home to choose an agent.</p>
-          <button type="button" onClick={onBack} className="min-h-11 rounded-lg bg-gray-800 px-4 text-base text-gray-100">Back</button>
+          <p className="text-base text-gray-300">{t('mobile.agentDetail.notFound')}</p>
+          <button type="button" onClick={onBack} className="min-h-11 rounded-lg bg-gray-800 px-4 text-base text-gray-100">{t('mobile.agentDetail.back')}</button>
         </div>
       ) : (
         <>

@@ -55,6 +55,7 @@ import { RunBar } from './RunBar'
 import { StepRail } from './StepRail'
 import { StepConsole, type SpecStatus } from './StepConsole'
 import { EventsStrip } from './EventsStrip'
+import { useI18n } from '../../i18n'
 
 interface RunDetailProps {
   run: RunInspection
@@ -76,6 +77,7 @@ export const RUN_REFRESH_MS = 5000
 type Slide = 'events' | 'compare' | null
 
 export function RunDetail({ run, allRuns }: RunDetailProps) {
+  const { t, locale } = useI18n()
   const events = useStore(s => s.wfEvents)
   const gaps = useStore(s => s.wfGaps)
   const selectedIndex = useStore(s => s.selectedIndex)
@@ -107,7 +109,7 @@ export function RunDetail({ run, allRuns }: RunDetailProps) {
     try {
       await api.approveWorkflowPlan(resumePlanId)
     } catch (e: any) {
-      showNotice({ type: 'error', message: e?.detail || e?.message || 'Failed to approve plan' })
+      showNotice({ type: 'error', message: e?.detail || e?.message || t('wf.runDetail.approvePlanFailed') })
       return
     }
     await resume()
@@ -208,7 +210,7 @@ export function RunDetail({ run, allRuns }: RunDetailProps) {
     () => stepProgress(rail.map(s => ({ state: s.state, attempts: s.inspection?.attempts })), effectiveState),
     [rail, effectiveState],
   )
-  const labelled = useMemo(() => labelledEvents(events, run.started_at), [events, run.started_at])
+  const labelled = useMemo(() => labelledEvents(events, run.started_at), [events, run.started_at, locale])
 
   // ── What the console shows ──────────────────────────────────────────────
   // A pick is tied to its run, so switching runs starts over. No pick means
@@ -302,10 +304,10 @@ export function RunDetail({ run, allRuns }: RunDetailProps) {
             <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-amber-700/60 bg-amber-950/30 px-3 py-2">
               <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="text-sm text-amber-200">
-                  The workflow changed since its plan was approved, so resuming needs a new approval.
+                  {t('wf.runDetail.resumeApprovalNote')}
                 </p>
                 <p className="text-xs text-gray-400">
-                  Plan id: <code className="break-all font-mono text-gray-300">{resumePlanId}</code>
+                  {t('wf.runDetail.planId')} <code className="break-all font-mono text-gray-300">{resumePlanId}</code>
                 </p>
               </div>
               <button
@@ -314,7 +316,7 @@ export function RunDetail({ run, allRuns }: RunDetailProps) {
                 onClick={act(approveAndResume)}
                 className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-amber-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-600 disabled:opacity-50"
               >
-                <ShieldCheck size={14} aria-hidden="true" /> Approve &amp; resume
+                <ShieldCheck size={14} aria-hidden="true" /> {t('wf.runDetail.approveAndResume')}
               </button>
             </div>
           )}
@@ -336,18 +338,18 @@ export function RunDetail({ run, allRuns }: RunDetailProps) {
           runId={run.run_id}
           tier={run.tier}
         />
-        <section aria-label="Console" className="flex min-h-0 min-w-0 flex-col">
+        <section aria-label={t('wf.runDetail.consoleAria')} className="flex min-h-0 min-w-0 flex-col">
           <div className="flex min-h-0 flex-1 flex-col px-5 pb-4 pt-4">
             {current?.kind === 'result' ? (
-              <section aria-label="Result of the run" className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1" data-testid="run-result-view">
+              <section aria-label={t('wf.runDetail.resultAria')} className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1" data-testid="run-result-view">
                 <header className="flex items-center gap-3">
                   <Flag size={16} aria-hidden="true" className="text-gray-400" />
-                  <h2 className="text-base font-semibold text-white">Result</h2>
+                  <h2 className="text-base font-semibold text-white">{t('wf.runDetail.resultTitle')}</h2>
                   <span
                     className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold ${CHIP_TONES[flowStateKey(effectiveState)]}`}
                   >
                     {effectiveState === 'completed' && seconds != null
-                      ? `Completed in ${formatDuration(seconds)}`
+                      ? t('wf.runDetail.completedIn', { duration: formatDuration(seconds) })
                       : flowStateView(effectiveState).text}
                   </span>
                 </header>
@@ -368,7 +370,7 @@ export function RunDetail({ run, allRuns }: RunDetailProps) {
                 events={stepEvents}
               />
             ) : (
-              <p className="text-sm text-gray-500" role="status">No steps recorded for this run.</p>
+              <p className="text-sm text-gray-500" role="status">{t('wf.runDetail.noSteps')}</p>
             )}
           </div>
           <EventsStrip rows={labelled} gaps={gaps} onOpen={openEvents} />
@@ -376,7 +378,7 @@ export function RunDetail({ run, allRuns }: RunDetailProps) {
       </div>
 
       {slide === 'events' && (
-        <SlideOver title="All events" onClose={() => setSlide(null)} testId="events-slide-over">
+        <SlideOver title={t('wf.runDetail.allEvents')} onClose={() => setSlide(null)} testId="events-slide-over">
           <div className="space-y-4">
             <WorkflowTimeline
               events={events}
@@ -398,7 +400,7 @@ export function RunDetail({ run, allRuns }: RunDetailProps) {
         </SlideOver>
       )}
       {slide === 'compare' && (
-        <SlideOver title="Compare runs" onClose={() => setSlide(null)} testId="compare-slide-over">
+        <SlideOver title={t('wf.runDetail.compareRuns')} onClose={() => setSlide(null)} testId="compare-slide-over">
           <RunComparison runId={run.run_id} otherRuns={allRuns} />
         </SlideOver>
       )}

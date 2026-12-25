@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Send } from 'lucide-react'
 import { api, errorDetailText, type ApiError } from '../../api'
+import { useI18n, type MessageKey } from '../../i18n'
 
 // The bar under an agent's output: type a message and send it. While the agent
 // waits for an answer (status WAITING_USER_ANSWER), it becomes an answer bar
@@ -24,19 +25,19 @@ function writeDraft(terminalId: string, text: string) {
 }
 
 // Text answers, as the label shown and the text sent.
-const ANSWERS: { label: string; name: string; text: string }[] = [
-  { label: 'y', name: 'Answer y', text: 'y' },
-  { label: 'n', name: 'Answer n', text: 'n' },
-  { label: 'p', name: 'Answer p', text: 'p' },
-  { label: 'Approve once', name: 'Approve once', text: 'o' },
+const ANSWERS: { label?: string; labelKey?: MessageKey; nameKey: MessageKey; text: string }[] = [
+  { label: 'y', nameKey: 'mobile.messageBar.answerY', text: 'y' },
+  { label: 'n', nameKey: 'mobile.messageBar.answerN', text: 'n' },
+  { label: 'p', nameKey: 'mobile.messageBar.answerP', text: 'p' },
+  { labelKey: 'mobile.messageBar.approveOnce', nameKey: 'mobile.messageBar.approveOnce', text: 'o' },
 ]
 
 // tmux key names that POST /answer accepts: Enter, Escape, Up, Down.
-const KEYS: { label: string; name: string; key: string }[] = [
-  { label: 'Enter', name: 'Press Enter', key: 'Enter' },
-  { label: 'Esc', name: 'Press Esc', key: 'Escape' },
-  { label: '↑', name: 'Press Up', key: 'Up' },
-  { label: '↓', name: 'Press Down', key: 'Down' },
+const KEYS: { label: string; nameKey: MessageKey; key: string }[] = [
+  { label: 'Enter', nameKey: 'mobile.messageBar.pressEnter', key: 'Enter' },
+  { label: 'Esc', nameKey: 'mobile.messageBar.pressEsc', key: 'Escape' },
+  { label: '↑', nameKey: 'mobile.messageBar.pressUp', key: 'Up' },
+  { label: '↓', nameKey: 'mobile.messageBar.pressDown', key: 'Down' },
 ]
 
 const CHIP = 'shrink-0 min-h-11 min-w-11 rounded-lg bg-gray-800 px-3 text-base font-medium text-gray-100 active:bg-gray-700 disabled:opacity-50'
@@ -55,6 +56,7 @@ interface MessageBarProps {
 }
 
 export function MessageBar({ terminalId, waiting, statusGeneration, statusReadAt, statusReadStartedAt, onSent, onWaiting, onOpenLiveTerminal }: MessageBarProps) {
+  const { t } = useI18n()
   const [text, setText] = useState(() => readDraft(terminalId))
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -117,17 +119,17 @@ export function MessageBar({ terminalId, waiting, statusGeneration, statusReadAt
     } catch (e) {
       const err = e as ApiError
       if (err.status === 409 && err.kind === 'terminal_waiting_for_answer') {
-        setError('The agent is waiting for an answer: answer below or in the live terminal.')
+        setError(t('mobile.messageBar.waitingError'))
         onWaiting?.()
         return
       }
       if (err.status === 409 && errorDetailText(err) === 'The visible prompt has changed') {
-        setError('The visible prompt has changed; check the prompt before tapping again.')
+        setError(t('mobile.messageBar.promptChanged'))
         setOptionsRetry(attempt => attempt + 1)
         return
       }
       if (err.status === 422 && err.kind === 'unsupported_prompt_answer') {
-        setError(`That answer is not available for this prompt. Accepted answers: ${options.join(', ') || 'none'}; open the live terminal for other answers.`)
+        setError(t('mobile.messageBar.unsupportedAnswer', { options: options.join(', ') || t('mobile.messageBar.none') }))
         return
       }
       if (err.status === 422 && err.kind === 'hermes_numbered_answer_unavailable') {
@@ -135,8 +137,8 @@ export function MessageBar({ terminalId, waiting, statusGeneration, statusReadAt
         return
       }
       const prefix = err.name === 'AbortError' || err.name === 'TypeError' || (err.status ?? 0) >= 500
-        ? 'Delivery uncertain; check the terminal before retrying' : 'Could not send'
-      setError(`${prefix}: ${errorDetailText(err) || err.message || 'unknown error'}`)
+        ? t('mobile.messageBar.deliveryUncertain') : t('mobile.messageBar.couldNotSend')
+      setError(`${prefix}: ${errorDetailText(err) || err.message || t('mobile.messageBar.unknownError')}`)
     } finally {
       setSending(false)
     }
@@ -156,7 +158,7 @@ export function MessageBar({ terminalId, waiting, statusGeneration, statusReadAt
     }, true)
   }
 
-  const label = waiting ? 'Answer for the agent' : 'Message to the agent'
+  const label = waiting ? t('mobile.messageBar.answerAria') : t('mobile.messageBar.messageAria')
   const answeredSameGeneration = waiting && statusGeneration != null && answeredGeneration === statusGeneration
   const answeredPromptOpen = answeredSameGeneration && answeredAt != null && statusReadAt != null
     && statusReadStartedAt != null && statusReadAt >= statusReadStartedAt
@@ -166,18 +168,18 @@ export function MessageBar({ terminalId, waiting, statusGeneration, statusReadAt
   return (
     <div className="shrink-0 border-t border-gray-800 bg-gray-900 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       {waiting && statusGeneration != null && answeredGeneration !== statusGeneration && (
-        <div role="group" aria-label="Quick replies" className="-mx-3 mb-2 flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain px-3">
+        <div role="group" aria-label={t('mobile.messageBar.quickRepliesAria')} className="-mx-3 mb-2 flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain px-3">
           {ANSWERS.filter(a => options.includes(a.text)).map(a => (
-            <button key={a.name} type="button" aria-label={a.name} disabled={sending} className={CHIP}
+            <button key={a.text} type="button" aria-label={t(a.nameKey)} disabled={sending} className={CHIP}
               onClick={() => void deliver(async () => {
                 await api.answerPrompt(terminalId, { answer: a.text, ...(promptBinding ?? {}) }, statusGeneration)
                 recordAnswer(statusGeneration)
               }, false)}>
-              {a.label}
+              {a.labelKey ? t(a.labelKey) : a.label}
             </button>
           ))}
           {KEYS.map(k => (
-            <button key={k.name} type="button" aria-label={k.name} disabled={sending || optionsFailed || promptBinding == null} className={`${CHIP} text-gray-300`}
+            <button key={k.key} type="button" aria-label={t(k.nameKey)} disabled={sending || optionsFailed || promptBinding == null} className={`${CHIP} text-gray-300`}
               onClick={() => void deliver(async () => {
                 await api.answerPrompt(terminalId, { key: k.key, ...(promptBinding ?? {}) }, statusGeneration)
                 if (k.key === 'Up' || k.key === 'Down') {
@@ -191,17 +193,17 @@ export function MessageBar({ terminalId, waiting, statusGeneration, statusReadAt
         </div>
       )}
       {error && <p role="alert" className="mb-2 text-sm text-red-300">{error}</p>}
-      {menuMoved && <p role="status" className="mb-2 text-sm text-gray-300">Menu moved; check it, then tap Enter.</p>}
+      {menuMoved && <p role="status" className="mb-2 text-sm text-gray-300">{t('mobile.messageBar.menuMoved')}</p>}
       {waiting && optionsFailed && <div role="alert" className="mb-2 flex min-h-11 items-center gap-2 text-sm text-amber-300">
-        <span>Could not load quick replies. Retry before answering from the phone.</span>
-        <button type="button" onClick={() => setOptionsRetry(attempt => attempt + 1)} className={CHIP}>Retry quick replies</button>
+        <span>{t('mobile.messageBar.optionsFailed')}</span>
+        <button type="button" onClick={() => setOptionsRetry(attempt => attempt + 1)} className={CHIP}>{t('mobile.messageBar.retryOptions')}</button>
       </div>}
       {answeredSameGeneration ? <div role="status" className="flex min-h-11 flex-wrap items-center gap-2 text-sm text-gray-300">
         {answeredPromptOpen ? <>
-          <span>Prompt still open: open the live terminal.</span>
-          <button type="button" onClick={onOpenLiveTerminal} className={CHIP}>Open live terminal</button>
-        </> : 'Answer sent; waiting for the agent.'}
-      </div> : waiting && statusGeneration == null ? <p className="min-h-11 text-sm text-gray-300">Answering from the phone is not available on this backend; open the live terminal.</p> : menuHint ? <p className="min-h-11 text-sm text-gray-300">No quick replies for this prompt yet. If it is a menu, use the arrow keys and Enter, or Esc; otherwise open the live terminal.</p> : <div className="flex items-center gap-2">
+          <span>{t('mobile.messageBar.promptStillOpen')}</span>
+          <button type="button" onClick={onOpenLiveTerminal} className={CHIP}>{t('mobile.messageBar.openLiveTerminal')}</button>
+        </> : t('mobile.messageBar.answerSent')}
+      </div> : waiting && statusGeneration == null ? <p className="min-h-11 text-sm text-gray-300">{t('mobile.messageBar.unavailableBackend')}</p> : menuHint ? <p className="min-h-11 text-sm text-gray-300">{t('mobile.messageBar.noQuickReplies')}</p> : <div className="flex items-center gap-2">
         <input
           type="text"
           aria-label={label}
@@ -215,12 +217,12 @@ export function MessageBar({ terminalId, waiting, statusGeneration, statusReadAt
           }}
           enterKeyHint="send"
           autoComplete="off"
-          placeholder={waiting ? 'Type an answer…' : 'Message the agent…'}
+          placeholder={waiting ? t('mobile.messageBar.placeholderAnswer') : t('mobile.messageBar.placeholderMessage')}
           className="min-h-11 min-w-0 flex-1 rounded-lg border border-gray-700 bg-gray-950 px-3 text-base text-gray-100 placeholder-gray-500 focus:border-emerald-500 focus:outline-hidden"
         />
         <button
           type="button"
-          aria-label="Send"
+          aria-label={t('mobile.messageBar.send')}
           onClick={send}
           disabled={sending || !text.trim() || (waiting && optionsFailed)}
           className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-emerald-600 px-3 text-white active:bg-emerald-500 disabled:opacity-40"

@@ -19,6 +19,7 @@ import { Terminal as TermIcon, Loader2, Clock, AlertCircle } from 'lucide-react'
 import { api, type WorkflowEvent, type ApiError } from '../../api'
 import { SPIN_CLASS } from './stateCues'
 import { StepTerminal } from './StepTerminal'
+import { useI18n } from '../../i18n'
 
 /** What the pane knows about the selected event's step. */
 export interface PaneStep {
@@ -50,6 +51,7 @@ export function hasTerminalOffsets(event: WorkflowEvent | null): boolean {
 }
 
 export function SyncedTerminalPane({ event, step, runEnded = false }: SyncedTerminalPaneProps) {
+  const { t } = useI18n()
   if (event && hasTerminalOffsets(event)) return <OffsetWindow event={event} />
 
   if (event?.step_id) {
@@ -57,7 +59,7 @@ export function SyncedTerminalPane({ event, step, runEnded = false }: SyncedTerm
     return (
       <div className="space-y-1">
         <p className="text-[11px] text-amber-400/90" data-testid="terminal-step-notice">
-          The terminal of step <span className="font-mono">{event.step_id}</span> now, not as it was at this event.
+          {t('wf.synced.noticeBefore')}<span className="font-mono">{event.step_id}</span>{t('wf.synced.noticeAfter')}
         </p>
         <StepTerminal
           runId={event.run_id}
@@ -72,7 +74,7 @@ export function SyncedTerminalPane({ event, step, runEnded = false }: SyncedTerm
 
   return (
     <section
-      aria-label="Terminal output pane"
+      aria-label={t('wf.synced.paneAria')}
       className="rounded-lg border border-gray-700/50 bg-gray-900/60 p-4"
       data-testid="terminal-no-step"
     >
@@ -80,8 +82,8 @@ export function SyncedTerminalPane({ event, step, runEnded = false }: SyncedTerm
         <Clock size={16} className="text-gray-500 shrink-0" aria-hidden="true" />
         <span>
           {event
-            ? 'This event belongs to the run, not to a step, so it has no terminal.'
-            : "Select an event to see its step's terminal."}
+            ? t('wf.synced.runEventNoTerminal')
+            : t('wf.synced.selectEvent')}
         </span>
       </div>
     </section>
@@ -90,6 +92,7 @@ export function SyncedTerminalPane({ event, step, runEnded = false }: SyncedTerm
 
 /** Branch 1: the exact byte window an event carries, through the U5 range API. */
 function OffsetWindow({ event }: { event: WorkflowEvent }) {
+  const { t } = useI18n()
   const [output, setOutput] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -113,7 +116,7 @@ function OffsetWindow({ event }: { event: WorkflowEvent }) {
       })
       .catch((e: ApiError) => {
         if (!cancelled) {
-          setError(e?.detail || e?.message || 'Failed to read terminal output')
+          setError(e?.detail || e?.message || t('wf.synced.readFailed'))
           setLoading(false)
         }
       })
@@ -124,21 +127,21 @@ function OffsetWindow({ event }: { event: WorkflowEvent }) {
 
   return (
     <section
-      aria-label={`Terminal output for ${terminalId}`}
+      aria-label={t('wf.synced.outputAria', { terminalId })}
       className="rounded-lg border border-gray-700/50 bg-[#0d1117] overflow-hidden"
     >
       <header className="flex items-center gap-2 px-3 py-2 bg-gray-900 border-b border-gray-700/50">
         <TermIcon size={14} className="text-emerald-400 shrink-0" aria-hidden="true" />
         <span className="text-xs font-mono text-gray-300 truncate">{terminalId}</span>
         <span className="text-[10px] text-gray-500 ml-auto">
-          bytes {start}–{start + length}
+          {t('wf.synced.bytes', { start, end: start + length })}
         </span>
       </header>
       <div className="p-3 min-h-24">
         {loading && (
           <div className="flex items-center gap-2 text-xs text-gray-500" role="status">
             <Loader2 size={14} className={SPIN_CLASS} aria-hidden="true" />
-            Loading terminal output…
+            {t('wf.synced.loading')}
           </div>
         )}
         {error && !loading && (
@@ -149,7 +152,7 @@ function OffsetWindow({ event }: { event: WorkflowEvent }) {
         )}
         {!loading && !error && (
           <pre className="text-xs font-mono text-gray-300 whitespace-pre-wrap wrap-break-word max-h-64 overflow-auto">
-            {output || <span className="text-gray-600 italic">No output in this range.</span>}
+            {output || <span className="text-gray-600 italic">{t('wf.synced.emptyRange')}</span>}
           </pre>
         )}
       </div>

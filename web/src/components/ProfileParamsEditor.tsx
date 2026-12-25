@@ -20,6 +20,7 @@ import {
   type ParamRowErrors,
   type ParamType,
 } from './profileParams'
+import { useI18n } from '../i18n'
 
 export const PARAMS_SECTION_TITLE = 'Params a workflow step must fill'
 
@@ -62,6 +63,7 @@ function ParamRowFields({ row, index, errors, disabled, idBase, onChange, onRemo
   onChange: (patch: Partial<ParamRow>) => void
   onRemove: () => void
 }) {
+  const { t } = useI18n()
   const n = index + 1
   const errorId = (field: keyof ParamRowErrors) => `${idBase}-${index}-${field}`
   const described = (field: keyof ParamRowErrors) => ({
@@ -73,9 +75,9 @@ function ParamRowFields({ row, index, errors, disabled, idBase, onChange, onRemo
     <div data-testid="param-row" className="space-y-1.5 rounded-lg border border-gray-800 p-2">
       <div className="grid grid-cols-[minmax(0,1fr)_7rem_auto_auto] items-end gap-2">
         <label className="block min-w-0">
-          <span className="text-[11px] text-gray-500">Name</span>
+          <span className="text-[11px] text-gray-500">{t('paramsEditor.name')}</span>
           <input
-            aria-label={`Param ${n} name`}
+            aria-label={t('paramsEditor.nameAria', { n })}
             {...described('name')}
             value={row.name}
             disabled={disabled}
@@ -86,31 +88,31 @@ function ParamRowFields({ row, index, errors, disabled, idBase, onChange, onRemo
           />
         </label>
         <label className="block">
-          <span className="text-[11px] text-gray-500">Type</span>
+          <span className="text-[11px] text-gray-500">{t('paramsEditor.type')}</span>
           <select
-            aria-label={`Param ${n} type`}
+            aria-label={t('paramsEditor.typeAria', { n })}
             value={row.type}
             disabled={disabled}
             onChange={e => change({ type: e.target.value as ParamType })}
             className={selectClass(false)}
           >
-            {PARAM_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+            {PARAM_TYPES.map(pt => <option key={pt} value={pt}>{pt}</option>)}
           </select>
         </label>
         <label className="flex items-center gap-1.5 pb-2 text-xs text-gray-400">
           <input
             type="checkbox"
-            aria-label={`Param ${n} required`}
+            aria-label={t('paramsEditor.requiredAria', { n })}
             checked={row.required}
             disabled={disabled}
             onChange={e => change({ required: e.target.checked })}
             className="rounded-sm border-gray-700 bg-gray-900"
           />
-          Required
+          {t('paramsEditor.required')}
         </label>
         <button
           type="button"
-          aria-label={`Remove param ${n}`}
+          aria-label={t('paramsEditor.removeAria', { n })}
           disabled={disabled}
           onClick={() => { if (!disabled) onRemove() }}
           className="mb-1 p-1 text-gray-500 hover:text-red-400 disabled:opacity-50"
@@ -123,29 +125,29 @@ function ParamRowFields({ row, index, errors, disabled, idBase, onChange, onRemo
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label className="block">
-            <span className="text-[11px] text-gray-500">Default</span>
+            <span className="text-[11px] text-gray-500">{t('paramsEditor.default')}</span>
             {row.type === 'bool' ? (
               <select
-                aria-label={`Param ${n} default`}
+                aria-label={t('paramsEditor.defaultAria', { n })}
                 {...described('default')}
                 value={row.default}
                 disabled={disabled || row.required}
                 onChange={e => change({ default: e.target.value })}
                 className={selectClass(!!errors.default)}
               >
-                <option value="">not set</option>
+                <option value="">{t('paramsEditor.notSet')}</option>
                 <option value="true">true</option>
                 <option value="false">false</option>
               </select>
             ) : (
               <input
-                aria-label={`Param ${n} default`}
+                aria-label={t('paramsEditor.defaultAria', { n })}
                 {...described('default')}
                 value={row.default}
                 disabled={disabled || row.required}
                 onChange={e => change({ default: e.target.value })}
                 inputMode={row.type === 'int' ? 'numeric' : undefined}
-                placeholder={row.required ? 'none, the param is required' : 'not set'}
+                placeholder={row.required ? t('paramsEditor.noneRequired') : t('paramsEditor.notSet')}
                 spellCheck={false}
                 className={fieldClass(!!errors.default)}
               />
@@ -155,14 +157,14 @@ function ParamRowFields({ row, index, errors, disabled, idBase, onChange, onRemo
         </div>
         <div>
           <label className="block">
-            <span className="text-[11px] text-gray-500">Allowed values</span>
+            <span className="text-[11px] text-gray-500">{t('paramsEditor.allowed')}</span>
             <input
-              aria-label={`Param ${n} allowed values`}
+              aria-label={t('paramsEditor.allowedAria', { n })}
               {...described('allowed')}
               value={row.allowed}
               disabled={disabled || row.type === 'bool'}
               onChange={e => change({ allowed: e.target.value })}
-              placeholder={row.type === 'bool' ? 'true or false' : 'any, or a comma-separated list'}
+              placeholder={row.type === 'bool' ? t('paramsEditor.allowedBoolPlaceholder') : t('paramsEditor.allowedPlaceholder')}
               spellCheck={false}
               className={fieldClass(!!errors.allowed)}
             />
@@ -173,14 +175,14 @@ function ParamRowFields({ row, index, errors, disabled, idBase, onChange, onRemo
 
       <div>
         <label className="block">
-          <span className="text-[11px] text-gray-500">Description</span>
+          <span className="text-[11px] text-gray-500">{t('paramsEditor.description')}</span>
           <input
-            aria-label={`Param ${n} description`}
+            aria-label={t('paramsEditor.descriptionAria', { n })}
             {...described('description')}
             value={row.description}
             disabled={disabled}
             onChange={e => change({ description: e.target.value })}
-            placeholder="What the value is, for example: the table to query"
+            placeholder={t('paramsEditor.descriptionPlaceholder')}
             className={fieldClass(!!errors.description)}
           />
         </label>
@@ -199,8 +201,9 @@ export function ProfileParamsEditor({
   status,
   invalid = false,
 }: ProfileParamsEditorProps) {
+  const { locale, t } = useI18n()
   const uid = useId()
-  const errors = useMemo(() => paramRowErrors(rows), [rows])
+  const errors = useMemo(() => paramRowErrors(rows), [rows, locale])
   const suggestions = useMemo(() => suggestParams(suggestFrom, rows), [suggestFrom, rows])
   const full = rows.length >= MAX_PARAM_ROWS
 
@@ -216,11 +219,11 @@ export function ProfileParamsEditor({
       data-testid="params-editor"
       className={`space-y-2 rounded-lg p-3 ${invalid ? 'border-2 border-red-500 ring-2 ring-red-500/30' : 'border border-gray-800'}`}
     >
-      <h4 id={`${uid}-title`} className="text-xs font-medium text-gray-300">{PARAMS_SECTION_TITLE}</h4>
+      <h4 id={`${uid}-title`} className="text-xs font-medium text-gray-300">{t('paramsEditor.title')}</h4>
       {status}
       {!hideRows && (
         <>
-          {rows.length === 0 && !disabled && <p className="text-xs text-gray-500">No params yet.</p>}
+          {rows.length === 0 && !disabled && <p className="text-xs text-gray-500">{t('paramsEditor.empty')}</p>}
           {rows.map((row, i) => (
             <ParamRowFields
               key={i}
@@ -239,11 +242,11 @@ export function ProfileParamsEditor({
             disabled={disabled || full}
             className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200 disabled:opacity-50"
           >
-            <Plus size={13} aria-hidden="true" /> Add param
+            <Plus size={13} aria-hidden="true" /> {t('paramsEditor.addParam')}
           </button>
           {suggestions.names.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5" data-testid="param-suggestions">
-              <span className="text-[11px] text-gray-500">From the prompt:</span>
+              <span className="text-[11px] text-gray-500">{t('paramsEditor.fromPrompt')}</span>
               {suggestions.names.map(name => (
                 <button
                   key={name}
@@ -259,17 +262,14 @@ export function ProfileParamsEditor({
           )}
           {suggestions.skippedSecrets > 0 && (
             <p className="text-[11px] text-amber-300">
-              {suggestions.skippedSecrets === 1
-                ? 'Skipped 1 placeholder that looks like a secret.'
-                : `Skipped ${suggestions.skippedSecrets} placeholders that look like secrets.`}{' '}
-              Keep secrets in .env, not in params.
+              {t(suggestions.skippedSecrets === 1 ? 'paramsEditor.skippedSecret.one' : 'paramsEditor.skippedSecret.other', { count: suggestions.skippedSecrets })}{' '}
+              {t('paramsEditor.keepSecretsInEnv')}
             </p>
           )}
         </>
       )}
       <p className="text-[11px] text-gray-500">
-        A step's values reach the agent under "Parameters for this step". Tell the agent which placeholder each
-        param fills, for example: <code className="font-mono">table_name</code> fills{' '}
+        {t('paramsEditor.footerBefore')}<code className="font-mono">table_name</code>{t('paramsEditor.footerMid')}
         <code className="font-mono">{'${TABLE_NAME}'}</code>.
       </p>
     </section>

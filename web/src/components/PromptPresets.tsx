@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react'
 import { BookMarked, Plus, X } from 'lucide-react'
 import { api } from '../api'
+import { useI18n } from '../i18n'
 
 export interface PromptPreset {
   label: string
@@ -49,6 +50,7 @@ interface PromptPresetsProps {
 }
 
 export function PromptPresets({ current, onInsert }: PromptPresetsProps) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [presets, setPresets] = useState<PromptPreset[]>([])
   const [sitePresets, setSitePresets] = useState<PromptPreset[]>([])
@@ -65,7 +67,7 @@ export function PromptPresets({ current, onInsert }: PromptPresetsProps) {
   const saveCurrent = () => {
     const text = current.trim()
     if (!text) return
-    const label = window.prompt('Preset name', text.slice(0, 40))
+    const label = window.prompt(t('promptPresets.namePrompt'), text.slice(0, 40))
     if (!label) return
     const next = [...loadPromptPresets().filter(p => p.label !== label), { label, text }]
     savePromptPresets(next)
@@ -84,10 +86,10 @@ export function PromptPresets({ current, onInsert }: PromptPresetsProps) {
         type="button"
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
-        aria-label="Prompt presets"
+        aria-label={t('promptPresets.ariaLabel')}
         className="flex items-center gap-1 px-2 py-1.5 text-xs text-gray-400 hover:text-gray-200 border border-gray-700 rounded-lg"
       >
-        <BookMarked size={13} aria-hidden="true" /> Presets
+        <BookMarked size={13} aria-hidden="true" /> {t('promptPresets.button')}
       </button>
       {open && (
         <div className="absolute right-0 z-10 mt-1 w-72 rounded-lg border border-gray-700 bg-gray-900 p-2 shadow-lg">
@@ -97,7 +99,7 @@ export function PromptPresets({ current, onInsert }: PromptPresetsProps) {
             disabled={!current.trim()}
             className="flex w-full items-center gap-1 px-2 py-1 text-xs text-emerald-300 hover:bg-gray-800 rounded disabled:opacity-40"
           >
-            <Plus size={13} aria-hidden="true" /> Save current as preset
+            <Plus size={13} aria-hidden="true" /> {t('promptPresets.saveCurrent')}
           </button>
           <div className="mt-1 max-h-56 overflow-auto">
             {sitePresets.map(p => (
@@ -114,7 +116,7 @@ export function PromptPresets({ current, onInsert }: PromptPresetsProps) {
             {sitePresets.length > 0 && presets.length > 0 && <hr className="my-1 border-gray-800" />}
             {presets.length === 0 ? (
               sitePresets.length > 0 ? null :
-              <p className="px-2 py-2 text-xs text-gray-500">No presets yet.</p>
+              <p className="px-2 py-2 text-xs text-gray-500">{t('promptPresets.empty')}</p>
             ) : (
               presets.map(p => (
                 <div key={p.label} className="flex items-center gap-1">
@@ -129,7 +131,7 @@ export function PromptPresets({ current, onInsert }: PromptPresetsProps) {
                   <button
                     type="button"
                     onClick={() => remove(p.label)}
-                    aria-label={`Delete preset ${p.label}`}
+                    aria-label={t('promptPresets.deleteAria', { label: p.label })}
                     className="p-1 text-gray-600 hover:text-red-400"
                   >
                     <X size={12} aria-hidden="true" />

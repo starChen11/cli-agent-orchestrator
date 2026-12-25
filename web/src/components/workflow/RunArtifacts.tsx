@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react'
 import { FileText, Loader2, X } from 'lucide-react'
 import { api, WorkflowArtifact, WorkflowArtifactRef } from '../../api'
+import { useI18n } from '../../i18n'
 
 interface RunArtifactsProps {
   runId: string
@@ -15,6 +16,7 @@ interface RunArtifactsProps {
 }
 
 export function RunArtifacts({ runId, terminal }: RunArtifactsProps) {
+  const { t } = useI18n()
   const [refs, setRefs] = useState<WorkflowArtifactRef[]>([])
   const [open, setOpen] = useState<WorkflowArtifact | null>(null)
   const [loading, setLoading] = useState<string | null>(null)
@@ -40,7 +42,7 @@ export function RunArtifacts({ runId, terminal }: RunArtifactsProps) {
     try {
       setOpen(await api.getWorkflowArtifact(runId, input))
     } catch (e: any) {
-      setError(e?.detail || e?.message || 'Could not read the report')
+      setError(e?.detail || e?.message || t('wf.artifacts.readFailed'))
     } finally {
       setLoading(null)
     }
@@ -55,13 +57,13 @@ export function RunArtifacts({ runId, terminal }: RunArtifactsProps) {
             type="button"
             disabled={!r.available || loading !== null}
             onClick={() => view(r.input)}
-            title={r.available ? r.path : `${r.path} (not available)`}
+            title={r.available ? r.path : t('wf.artifacts.notAvailable', { path: r.path })}
             className="inline-flex items-center gap-1.5 rounded-lg border border-sky-800/60 px-2.5 py-1 text-xs text-sky-200 hover:bg-sky-900/30 disabled:opacity-40"
           >
             {loading === r.input
               ? <Loader2 size={13} className="animate-spin" aria-hidden="true" />
               : <FileText size={13} aria-hidden="true" />}
-            View {r.input}
+            {t('wf.artifacts.view', { input: r.input })}
           </button>
         ))}
       </div>
@@ -73,7 +75,7 @@ export function RunArtifacts({ runId, terminal }: RunArtifactsProps) {
             <button
               type="button"
               onClick={() => setOpen(null)}
-              aria-label="Close report"
+              aria-label={t('wf.artifacts.closeAria')}
               className="p-1 text-gray-500 hover:text-gray-200"
             >
               <X size={14} aria-hidden="true" />

@@ -12,6 +12,7 @@ import { Elapsed, runCue, SPIN_CLASS } from './stateCues'
 import { formatDuration } from './runView'
 import { useDiagnosticsExport } from './DiagnosticsExportButton'
 import { DeleteRunDialog } from './DeleteRunButton'
+import { useI18n } from '../../i18n'
 
 /**
  * The back button: a bordered button with a back chevron, so it reads as a
@@ -19,16 +20,17 @@ import { DeleteRunDialog } from './DeleteRunButton'
  * Workflows home.
  */
 export function BackToWorkflows({ onBack }: { onBack: () => void }) {
+  const { t } = useI18n()
   return (
     <button
       type="button"
       onClick={onBack}
-      aria-label="Back to Workflows"
-      title="Back to all workflows"
+      aria-label={t('wf.runBar.backAria')}
+      title={t('wf.runBar.backTitle')}
       className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-gray-700 bg-gray-900 pl-1.5 pr-3 text-sm font-medium text-gray-200 transition-colors hover:border-gray-500 hover:bg-gray-800 hover:text-white"
     >
       <ChevronLeft size={18} strokeWidth={2.25} aria-hidden="true" />
-      Workflows
+      {t('wf.runBar.back')}
     </button>
   )
 }
@@ -68,6 +70,7 @@ export function RunBar({
   onResume,
   onCompare,
 }: RunBarProps) {
+  const { t } = useI18n()
   const cue = runCue(state)
   const spinning = state === 'running' && !runEnded
   let suffix: React.ReactNode = null
@@ -79,7 +82,7 @@ export function RunBar({
       </>
     )
   } else if (state === 'completed' && seconds != null) {
-    suffix = ` in ${formatDuration(seconds)}`
+    suffix = t('wf.runBar.completedIn', { duration: formatDuration(seconds) })
   }
 
   return (
@@ -103,11 +106,11 @@ export function RunBar({
       {!runEnded && (
         <span
           className={`inline-flex shrink-0 items-center gap-1 text-[11px] ${connected ? 'text-emerald-400' : 'text-gray-500'}`}
-          title={connected ? 'Live-following' : 'Reconnecting…'}
+          title={connected ? t('wf.runBar.liveTitle') : t('wf.runBar.reconnectingTitle')}
           data-testid="run-connection"
         >
           {connected ? <Radio size={12} aria-hidden="true" /> : <Loader2 size={12} className={SPIN_CLASS} aria-hidden="true" />}
-          {connected ? 'Live' : 'Reconnecting'}
+          {connected ? t('wf.runBar.live') : t('wf.runBar.reconnecting')}
         </span>
       )}
 
@@ -129,7 +132,7 @@ export function RunBar({
                 className={`absolute top-0.5 size-3 rounded-full transition-all ${follow.on ? 'left-[14px] bg-emerald-100' : 'left-0.5 bg-gray-300'}`}
               />
             </span>
-            Follow the running step
+            {t('wf.runBar.follow')}
           </button>
         )}
         {onCancel && (
@@ -139,7 +142,7 @@ export function RunBar({
             onClick={onCancel}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-600/50 px-3 text-[12.5px] font-semibold text-amber-300 hover:bg-amber-900/30 disabled:opacity-50"
           >
-            <Ban size={13} aria-hidden="true" /> Cancel
+            <Ban size={13} aria-hidden="true" /> {t('wf.runBar.cancel')}
           </button>
         )}
         {onResume && (
@@ -149,7 +152,7 @@ export function RunBar({
             onClick={onResume}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-600/50 px-3 text-[12.5px] font-semibold text-emerald-300 hover:bg-emerald-900/30 disabled:opacity-50"
           >
-            <RotateCcw size={13} aria-hidden="true" /> Resume
+            <RotateCcw size={13} aria-hidden="true" /> {t('wf.runBar.resume')}
           </button>
         )}
         <MoreMenu runId={run.run_id} workflowName={run.workflow_name} onCompare={onCompare} />
@@ -159,6 +162,7 @@ export function RunBar({
 }
 
 interface MenuItem {
+  id: string
   label: string
   Icon: typeof Download
   onSelect: () => void
@@ -169,6 +173,7 @@ interface MenuItem {
 
 /** The More menu. The export and the delete confirm live here, outside the list, so they outlast it closing. */
 function MoreMenu({ runId, workflowName, onCompare }: { runId: string; workflowName: string; onCompare: () => void }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const { exporting, exportDiagnostics } = useDiagnosticsExport(runId)
@@ -183,7 +188,8 @@ function MoreMenu({ runId, workflowName, onCompare }: { runId: string; workflowN
 
   const items: MenuItem[] = [
     {
-      label: 'Export diagnostics',
+      id: 'export',
+      label: t('wf.runBar.exportDiagnostics'),
       Icon: exporting ? Loader2 : Download,
       spin: exporting,
       disabled: exporting,
@@ -193,7 +199,8 @@ function MoreMenu({ runId, workflowName, onCompare }: { runId: string; workflowN
       },
     },
     {
-      label: 'Compare runs',
+      id: 'compare',
+      label: t('wf.runBar.compareRuns'),
       Icon: GitCompare,
       onSelect: () => {
         close(false)
@@ -201,7 +208,8 @@ function MoreMenu({ runId, workflowName, onCompare }: { runId: string; workflowN
       },
     },
     {
-      label: 'Delete run',
+      id: 'delete',
+      label: t('wf.runBar.deleteRun'),
       Icon: Trash2,
       danger: true,
       onSelect: () => {
@@ -259,8 +267,8 @@ function MoreMenu({ runId, workflowName, onCompare }: { runId: string; workflowN
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="More actions"
-        title="More actions"
+        aria-label={t('wf.runBar.moreAria')}
+        title={t('wf.runBar.moreTitle')}
         onClick={() => setOpen(o => !o)}
         className="inline-flex size-8 items-center justify-center rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800"
       >
@@ -270,13 +278,13 @@ function MoreMenu({ runId, workflowName, onCompare }: { runId: string; workflowN
         <div
           ref={menuRef}
           role="menu"
-          aria-label="More actions"
+          aria-label={t('wf.runBar.moreAria')}
           onKeyDown={onMenuKey}
           className="absolute right-0 top-full z-30 mt-1.5 w-52 rounded-lg border border-gray-700 bg-gray-900 py-1 shadow-xl shadow-black/40"
         >
           {items.map((item, i) => (
             <button
-              key={item.label}
+              key={item.id}
               ref={el => {
                 itemRefs.current[i] = el
               }}

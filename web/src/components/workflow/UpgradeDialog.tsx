@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, ArrowUpCircle, Loader2, X } from 'lucide-react'
 import { api, type ApiError, type WorkflowUpgradePreview } from '../../api'
+import { t, useI18n } from '../../i18n'
 
 export interface UpgradeDialogProps {
   name: string
@@ -34,11 +35,11 @@ export function isStaleUpgrade(err: ApiError | undefined): boolean {
 
 /** The inline message for a failed upgrade. */
 export function describeUpgradeError(err: ApiError | undefined, name: string): string {
-  if (err?.status === 404) return `No workflow named '${name}' exists any more.`
+  if (err?.status === 404) return t('wf.upgrade.notFound', { name })
   // Only a stale file is fixed by reopening. Another 409 (a .py file with the same
   // name, a file outside the workflows folder) shows the server's reason.
-  if (isStaleUpgrade(err)) return UPGRADE_STALE_MESSAGE
-  return err?.detail || err?.message || 'Failed to upgrade this workflow.'
+  if (isStaleUpgrade(err)) return t('wf.upgrade.stale')
+  return err?.detail || err?.message || t('wf.upgrade.failed')
 }
 
 function Source({ title, text, testid }: { title: string; text: string; testid: string }) {
@@ -56,6 +57,7 @@ function Source({ title, text, testid }: { title: string; text: string; testid: 
 }
 
 export function UpgradeDialog({ name, onClose, onUpgraded }: UpgradeDialogProps) {
+  const { t } = useI18n()
   const [preview, setPreview] = useState<WorkflowUpgradePreview | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -103,7 +105,7 @@ export function UpgradeDialog({ name, onClose, onUpgraded }: UpgradeDialogProps)
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label={`Upgrade ${name}`}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label={t('wf.upgrade.dialogAria', { name })}>
       <div className="absolute inset-0 bg-black/70" />
       <div className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-gray-700 bg-[#0d131d] shadow-2xl">
         <header className="flex items-center gap-3 border-b border-gray-800 px-5 py-3">
@@ -111,14 +113,14 @@ export function UpgradeDialog({ name, onClose, onUpgraded }: UpgradeDialogProps)
             <ArrowUpCircle size={18} className="text-amber-300" aria-hidden="true" />
           </div>
           <h2 className="flex-1 text-base font-semibold text-white">
-            Upgrade <span className="font-mono">{name}</span>
+            {t('wf.upgrade.heading')} <span className="font-mono">{name}</span>
           </h2>
           <button
             ref={closeRef}
             type="button"
             onClick={saving ? undefined : onClose}
             disabled={saving}
-            aria-label="Close upgrade"
+            aria-label={t('wf.upgrade.closeAria')}
             className="rounded p-1 text-gray-400 hover:text-gray-200 disabled:opacity-50"
           >
             <X size={18} aria-hidden="true" />
@@ -130,18 +132,18 @@ export function UpgradeDialog({ name, onClose, onUpgraded }: UpgradeDialogProps)
             <p role="alert" className="text-red-300">{loadError}</p>
           ) : !preview ? (
             <p role="status" className="flex items-center gap-2 text-gray-500">
-              <Loader2 size={14} className="animate-spin" aria-hidden="true" /> Reading the upgrade…
+              <Loader2 size={14} className="animate-spin" aria-hidden="true" /> {t('wf.upgrade.reading')}
             </p>
           ) : (
             <>
               <p className="text-xs text-gray-300" data-testid="upgrade-summary">
                 {preview.needs_upgrade
-                  ? `This file is written in YAML format ${preview.from_version}. The upgrade rewrites it in format ${preview.to_version}, giving every step a next that keeps the order it runs in today.`
-                  : `This file is already written in YAML format ${preview.to_version}. There is nothing to upgrade.`}
+                  ? t('wf.upgrade.summaryNeeds', { from: preview.from_version, to: preview.to_version })
+                  : t('wf.upgrade.summaryCurrent', { to: preview.to_version })}
               </p>
               {preview.removed_keys.length > 0 && (
                 <div role="note" data-testid="upgrade-removed" className="rounded-lg border border-gray-800 bg-gray-950/40 p-2 text-xs text-gray-300">
-                  <p>The upgrade drops these keys, which the old format ignored:</p>
+                  <p>{t('wf.upgrade.removedIntro')}</p>
                   <ul className="mt-1 list-disc pl-5 font-mono">
                     {preview.removed_keys.map(key => <li key={key}>{key}</li>)}
                   </ul>
@@ -150,15 +152,15 @@ export function UpgradeDialog({ name, onClose, onUpgraded }: UpgradeDialogProps)
               {preview.has_comments && (
                 <p role="note" data-testid="upgrade-comments" className="flex items-start gap-2 rounded-lg border border-amber-700/50 bg-amber-950/30 p-2 text-xs text-amber-200">
                   <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-                  This file has comments, and comments are not kept when the file is rewritten.
+                  {t('wf.upgrade.commentsWarning')}
                 </p>
               )}
               <div className="grid gap-3 lg:grid-cols-2">
-                <Source title="Now" text={preview.source} testid="upgrade-before" />
-                <Source title={`Format ${preview.to_version}`} text={preview.upgraded_source} testid="upgrade-after" />
+                <Source title={t('wf.upgrade.sourceNow')} text={preview.source} testid="upgrade-before" />
+                <Source title={t('wf.upgrade.sourceAfter', { version: preview.to_version })} text={preview.upgraded_source} testid="upgrade-after" />
               </div>
               <p className="text-[11px] text-gray-500">
-                Runs that already started keep the version they started with. The file's path does not change:{' '}
+                {t('wf.upgrade.pathNote')}{' '}
                 <code className="break-all font-mono text-gray-400">{preview.path}</code>
               </p>
             </>
@@ -173,7 +175,7 @@ export function UpgradeDialog({ name, onClose, onUpgraded }: UpgradeDialogProps)
             disabled={saving}
             className="rounded-lg bg-gray-800 px-4 py-2 text-sm font-medium text-gray-300 hover:bg-gray-700 disabled:opacity-50"
           >
-            Cancel
+            {t('wf.upgrade.cancel')}
           </button>
           <button
             type="button"
@@ -182,7 +184,7 @@ export function UpgradeDialog({ name, onClose, onUpgraded }: UpgradeDialogProps)
             className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ArrowUpCircle size={14} aria-hidden="true" />}
-            {saving ? 'Saving…' : 'Save the upgrade'}
+            {saving ? t('wf.upgrade.saving') : t('wf.upgrade.save')}
           </button>
         </footer>
       </div>

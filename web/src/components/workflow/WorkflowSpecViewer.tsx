@@ -3,6 +3,7 @@ import { Check, Clipboard, Loader2, Maximize2, Minimize2, WrapText, X } from 'lu
 import { WorkflowSpec } from '../../api'
 import { useModalPresence } from '../useModalPresence'
 import { PythonToken, PythonTokenType, tokenizePython } from './pythonHighlight'
+import { useI18n } from '../../i18n'
 
 interface WorkflowSpecViewerProps {
   open: boolean
@@ -48,6 +49,7 @@ export function tokensByLine(tokens: PythonToken[]): PythonToken[][] {
 export function WorkflowSpecViewer({
   open, workflowName, spec, loading, error, onClose, returnFocusRef,
 }: WorkflowSpecViewerProps) {
+  const { t } = useI18n()
   useModalPresence(open)
   const exitRef = useRef<HTMLButtonElement>(null)
   const viewerRef = useRef<HTMLDivElement>(null)
@@ -161,7 +163,7 @@ export function WorkflowSpecViewer({
           {spec?.content_hash && (
             <div className="hidden items-center gap-1 rounded-lg bg-gray-950 px-2 py-1 font-mono text-xs text-gray-400 sm:flex">
               <span title={spec.content_hash}>{shortHash(spec.content_hash)}</span>
-              <button type="button" onClick={copyHash} aria-label="Copy content hash" className="p-1 hover:text-white">
+              <button type="button" onClick={copyHash} aria-label={t('wf.specViewer.copyHashAria')} className="p-1 hover:text-white">
                 {copied ? <Check size={14} className="text-emerald-400" aria-hidden="true" /> : <Clipboard size={14} aria-hidden="true" />}
               </button>
             </div>
@@ -173,7 +175,7 @@ export function WorkflowSpecViewer({
               className="inline-flex items-center gap-1.5 rounded-lg border border-gray-700 px-3 py-1.5 text-sm text-gray-300 hover:bg-gray-800"
             >
               {fullscreen ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
-              {fullscreen ? 'Leave full screen' : 'Full screen'}
+              {fullscreen ? t('wf.specViewer.leaveFullscreen') : t('wf.specViewer.fullScreen')}
             </button>
           )}
           <button
@@ -182,13 +184,13 @@ export function WorkflowSpecViewer({
             onClick={onClose}
             className="inline-flex items-center gap-1.5 rounded-lg bg-gray-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700"
           >
-            <X size={16} aria-hidden="true" /> Exit
+            <X size={16} aria-hidden="true" /> {t('wf.specViewer.exit')}
           </button>
         </header>
 
         {loading && (
           <div className="flex flex-1 items-center justify-center gap-2 text-sm text-gray-400" role="status">
-            <Loader2 size={18} className="animate-spin" aria-hidden="true" /> Loading workflow spec…
+            <Loader2 size={18} className="animate-spin" aria-hidden="true" /> {t('wf.specViewer.loading')}
           </div>
         )}
         {!loading && error && (
@@ -199,7 +201,7 @@ export function WorkflowSpecViewer({
         {!loading && !error && spec && (
           <>
             {(spec.findings ?? []).length > 0 && (
-              <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-gray-800 px-4 py-2" role="group" aria-label="Workflow findings">
+              <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-gray-800 px-4 py-2" role="group" aria-label={t('wf.specViewer.findingsAria')}>
                 {(spec.findings ?? []).map((finding, index) => (
                   <button
                     key={`${finding.line}-${finding.rule_id}-${index}`}
@@ -207,7 +209,7 @@ export function WorkflowSpecViewer({
                     onClick={() => goToLine(finding.line)}
                     className="shrink-0 rounded-lg border border-amber-800/60 bg-amber-950/30 px-2.5 py-1 text-left font-mono text-xs text-amber-200 hover:bg-amber-900/40"
                   >
-                    line {finding.line} [{finding.severity}] {finding.rule_id}: {finding.message}
+                    {t('wf.launcher.findingRow', { line: finding.line, severity: finding.severity, ruleId: finding.rule_id, message: finding.message })}
                   </button>
                 ))}
               </div>
@@ -219,13 +221,13 @@ export function WorkflowSpecViewer({
                 onClick={() => setWrap(value => !value)}
                 className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-gray-400 hover:bg-gray-800 hover:text-gray-200"
               >
-                <WrapText size={14} aria-hidden="true" /> Wrap lines
+                <WrapText size={14} aria-hidden="true" /> {t('wf.specViewer.wrapLines')}
               </button>
             </div>
             <div
               ref={codeScrollRef}
               role="region"
-              aria-label="Workflow spec source"
+              aria-label={t('wf.specViewer.sourceAria')}
               tabIndex={0}
               className="relative min-h-0 flex-1 overflow-auto bg-[#080b10]"
               data-testid="spec-code-scroll"

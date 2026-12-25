@@ -6,6 +6,7 @@ import { Brain, Search, Trash2, ChevronDown, ChevronRight, List, Share2 } from '
 import { CustomSelect } from './CustomSelect'
 import { MemoryGraphView } from './MemoryGraphView'
 import { MemoryExport } from './MemoryExport'
+import { useI18n } from '../i18n'
 
 type ViewMode = 'list' | 'graph'
 
@@ -38,7 +39,10 @@ function rowId(m: MemorySummary): string {
 }
 
 export function MemoryPanel() {
+  const { t } = useI18n()
   const { showSnackbar } = useStore()
+  const scopeOptions = SCOPE_OPTIONS.map(o => o.value === '' ? { ...o, label: t('memory.scope.all') } : o)
+  const typeOptions = TYPE_OPTIONS.map(o => o.value === '' ? { ...o, label: t('memory.type.all') } : o)
 
   // Memory list state
   const [memories, setMemories] = useState<MemorySummary[]>([])
@@ -107,7 +111,7 @@ export function MemoryPanel() {
         return current
       })
     } catch (e: any) {
-      showSnackbar({ type: 'error', message: e.message || 'Failed to load memory' })
+      showSnackbar({ type: 'error', message: e.message || t('memory.loadFailed') })
     }
   }
 
@@ -116,10 +120,10 @@ export function MemoryPanel() {
     setBusy(true)
     try {
       await api.deleteMemory(pendingDelete.key, pendingDelete.scope, pendingDelete.scope_id ?? undefined)
-      showSnackbar({ type: 'success', message: `Memory "${pendingDelete.key}" deleted` })
+      showSnackbar({ type: 'success', message: t('memory.deleted', { key: pendingDelete.key }) })
       await fetchMemories()
     } catch (e: any) {
-      showSnackbar({ type: 'error', message: e.message || 'Failed to delete memory' })
+      showSnackbar({ type: 'error', message: e.message || t('memory.deleteFailed') })
     } finally {
       setBusy(false)
       setPendingDelete(null)
@@ -154,12 +158,12 @@ export function MemoryPanel() {
         }
       }
       if (failures > 0) {
-        showSnackbar({ type: 'error', message: `Cleared ${deleted}, but ${failures} scope ID${failures === 1 ? '' : 's'} failed` })
+        showSnackbar({ type: 'error', message: t(failures === 1 ? 'memory.clearPartial.one' : 'memory.clearPartial.other', { deleted, failures }) })
       } else {
-        showSnackbar({ type: 'success', message: `Cleared ${deleted} memor${deleted === 1 ? 'y' : 'ies'}` })
+        showSnackbar({ type: 'success', message: t(deleted === 1 ? 'memory.cleared.one' : 'memory.cleared.other', { deleted }) })
       }
     } catch (e: any) {
-      showSnackbar({ type: 'error', message: e.message || 'Failed to clear memories' })
+      showSnackbar({ type: 'error', message: e.message || t('memory.clearFailed') })
     } finally {
       // Refetch even after failure — some deletions may already have landed
       await fetchMemories()
@@ -175,7 +179,7 @@ export function MemoryPanel() {
       {/* View-mode toggle + shared scope selector. The scope (and, in graph +
           project mode, scope_id) is shared across both views. */}
       <div className="flex items-center gap-3 flex-wrap">
-        <div className="inline-flex rounded-lg border border-gray-700 overflow-hidden" role="tablist" aria-label="Memory view mode">
+        <div className="inline-flex rounded-lg border border-gray-700 overflow-hidden" role="tablist" aria-label={t('memory.viewModeAria')}>
           <button
             role="tab"
             aria-selected={viewMode === 'list'}
@@ -185,7 +189,7 @@ export function MemoryPanel() {
             }`}
           >
             <List size={14} />
-            List
+            {t('memory.view.list')}
           </button>
           <button
             role="tab"
@@ -196,14 +200,14 @@ export function MemoryPanel() {
             }`}
           >
             <Share2 size={14} />
-            Graph
+            {t('memory.view.graph')}
           </button>
         </div>
 
         <CustomSelect
           value={scopeFilter}
           onChange={setScopeFilter}
-          options={SCOPE_OPTIONS}
+          options={scopeOptions}
           className="w-40"
         />
 
@@ -214,7 +218,7 @@ export function MemoryPanel() {
             type="text"
             value={graphScopeId}
             onChange={e => setGraphScopeId(e.target.value)}
-            placeholder="project scope_id (e.g. github-com-…)"
+            placeholder={t('memory.graphScopePlaceholder')}
             className="bg-gray-900 border border-gray-700 text-gray-200 text-xs rounded-lg px-3 py-2 w-72 focus:border-emerald-500 focus:outline-hidden font-mono"
           />
         )}
@@ -227,22 +231,22 @@ export function MemoryPanel() {
       {viewMode === 'graph' ? (
         <MemoryGraphView scope={scopeFilter} scopeId={graphScopeId} />
       ) : loading ? (
-        <div className="text-gray-500 text-sm py-8 text-center">Loading memories...</div>
+        <div className="text-gray-500 text-sm py-8 text-center">{t('memory.loading')}</div>
       ) : (
       /* Memory List */
       <div className="bg-gray-800/60 border border-gray-700/50 rounded-xl p-5">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-wide">
-            Memories ({filtered.length})
+            {t('memory.header', { count: filtered.length })}
           </h3>
           <button
             onClick={() => setPendingClear(scopeFilter)}
             disabled={!scopeFilter}
             className="flex items-center gap-2 bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
-            title={scopeFilter ? `Clear all ${scopeFilter} memories` : 'Select a scope filter to enable'}
+            title={scopeFilter ? t('memory.clearScopeTitleActive', { scope: scopeFilter }) : t('memory.clearScopeTitleEmpty')}
           >
             <Trash2 size={14} />
-            Clear scope…
+            {t('memory.clearScopeButton')}
           </button>
         </div>
 
@@ -251,7 +255,7 @@ export function MemoryPanel() {
           <CustomSelect
             value={typeFilter}
             onChange={setTypeFilter}
-            options={TYPE_OPTIONS}
+            options={typeOptions}
             className="w-40"
           />
           <div className="relative">
@@ -260,7 +264,7 @@ export function MemoryPanel() {
               type="text"
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Filter keys..."
+              placeholder={t('memory.filterKeys')}
               className="bg-gray-900 border border-gray-700 text-gray-200 text-xs rounded-lg pl-8 pr-3 py-1.5 w-48 focus:border-emerald-500 focus:outline-hidden"
             />
           </div>
@@ -269,9 +273,9 @@ export function MemoryPanel() {
         {filtered.length === 0 ? (
           <div className="text-center py-8">
             <Brain size={32} className="mx-auto text-gray-600 mb-3" />
-            <p className="text-gray-500 text-sm">No memories stored.</p>
+            <p className="text-gray-500 text-sm">{t('memory.empty')}</p>
             <p className="text-gray-600 text-xs mt-1">
-              Agents store memories as they work. Inspect them with the CLI: <code className="text-emerald-400">cao memory list</code>
+              {t('memory.emptyHintBefore')}<code className="text-emerald-400">cao memory list</code>
             </p>
           </div>
         ) : (
@@ -303,7 +307,7 @@ export function MemoryPanel() {
                     <button
                       onClick={e => { e.stopPropagation(); setPendingDelete(m) }}
                       className="p-1.5 text-gray-500 hover:text-red-400 transition-colors rounded-sm"
-                      title="Delete memory"
+                      title={t('memory.deleteTitle')}
                     >
                       <Trash2 size={14} />
                     </button>
@@ -321,13 +325,13 @@ export function MemoryPanel() {
                 {expandedKey === rowId(m) && (
                   <div className="px-3 pb-3 text-xs text-gray-400 space-y-3 border-t border-gray-700/30 pt-3">
                     <div className="grid grid-cols-2 gap-x-6 gap-y-1">
-                      <div>Created: <span className="text-gray-300">{new Date(m.created_at).toLocaleString()}</span></div>
-                      <div>Updated: <span className="text-gray-300">{new Date(m.updated_at).toLocaleString()}</span></div>
+                      <div>{t('memory.detail.created')} <span className="text-gray-300">{new Date(m.created_at).toLocaleString()}</span></div>
+                      <div>{t('memory.detail.updated')} <span className="text-gray-300">{new Date(m.updated_at).toLocaleString()}</span></div>
                       {m.scope_id && (
-                        <div className="col-span-2">Scope ID: <span className="text-gray-300 font-mono">{m.scope_id}</span></div>
+                        <div className="col-span-2">{t('memory.detail.scopeId')} <span className="text-gray-300 font-mono">{m.scope_id}</span></div>
                       )}
                       {m.tags && (
-                        <div className="col-span-2">Tags: <span className="text-gray-300">{m.tags}</span></div>
+                        <div className="col-span-2">{t('memory.detail.tags')} <span className="text-gray-300">{m.tags}</span></div>
                       )}
                     </div>
                     {/* Plain text only — memory bodies are untrusted agent output */}
@@ -336,7 +340,7 @@ export function MemoryPanel() {
                         {detail.data.content}
                       </div>
                     ) : (
-                      <div className="text-gray-500">Loading content...</div>
+                      <div className="text-gray-500">{t('memory.loadingContent')}</div>
                     )}
                   </div>
                 )}
@@ -350,15 +354,15 @@ export function MemoryPanel() {
       {/* Delete Confirmation Modal */}
       <ConfirmModal
         open={!!pendingDelete}
-        title="Delete Memory"
-        message="This will permanently remove the memory and its history. This action cannot be undone."
+        title={t('memory.modal.deleteTitle')}
+        message={t('memory.modal.deleteMessage')}
         details={pendingDelete ? [
-          { label: 'Key', value: pendingDelete.key },
-          { label: 'Scope', value: pendingDelete.scope },
-          { label: 'Scope ID', value: pendingDelete.scope_id || 'n/a' },
-          { label: 'Type', value: pendingDelete.memory_type },
+          { label: t('memory.modal.labelKey'), value: pendingDelete.key },
+          { label: t('memory.modal.labelScope'), value: pendingDelete.scope },
+          { label: t('memory.modal.labelScopeId'), value: pendingDelete.scope_id || t('memory.modal.na') },
+          { label: t('memory.modal.labelType'), value: pendingDelete.memory_type },
         ] : []}
-        confirmLabel="Delete Memory"
+        confirmLabel={t('memory.modal.deleteConfirm')}
         variant="danger"
         loading={busy}
         onConfirm={handleDelete}
@@ -370,12 +374,12 @@ export function MemoryPanel() {
           possibly-filtered view displays. */}
       <ConfirmModal
         open={!!pendingClear}
-        title="Clear Scope"
-        message="This attempts to permanently remove all memories in the selected scope (best-effort) — including any not shown by the current type filter or search. This action cannot be undone."
+        title={t('memory.modal.clearTitle')}
+        message={t('memory.modal.clearMessage')}
         details={pendingClear ? [
-          { label: 'Scope', value: pendingClear },
+          { label: t('memory.modal.labelScope'), value: pendingClear },
         ] : []}
-        confirmLabel="Clear Scope"
+        confirmLabel={t('memory.modal.clearConfirm')}
         variant="danger"
         loading={busy}
         onConfirm={handleClear}

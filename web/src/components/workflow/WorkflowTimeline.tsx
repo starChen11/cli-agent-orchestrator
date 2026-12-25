@@ -22,6 +22,7 @@ import { ScrubBar } from './ScrubBar'
 import { GAP_CUE } from './stateCues'
 import { flowStateView } from './WorkflowFlow'
 import { eventLabels, eventOutcome, formatLocalTime } from './runView'
+import { useI18n } from '../../i18n'
 
 interface WorkflowTimelineProps {
   events: WorkflowEvent[]
@@ -48,9 +49,10 @@ export function WorkflowTimeline({
   following = true,
   onLatest,
 }: WorkflowTimelineProps) {
+  const { t, locale } = useI18n()
   const [playing, setPlaying] = useState(false)
   const [focusScrub, setFocusScrub] = useState(false)
-  const labels = useMemo(() => eventLabels(events, runStartedAt), [events, runStartedAt])
+  const labels = useMemo(() => eventLabels(events, runStartedAt), [events, runStartedAt, locale])
 
   // An INTERIOR declared gap is keyed by the seq of the event it precedes (its
   // before_seq), so we can render it immediately above that event.
@@ -86,7 +88,7 @@ export function WorkflowTimeline({
         className="rounded-lg border border-gray-700/50 bg-gray-900/40 p-6 text-center text-sm text-gray-500"
         data-testid="timeline-empty"
       >
-        No events recorded for this run yet.
+        {t('wf.timeline.empty')}
       </div>
     )
   }
@@ -103,12 +105,14 @@ export function WorkflowTimeline({
         role="alert"
       >
         <p className="font-medium text-amber-300">
-          {GAP_CUE.glyph} {lost} event{lost === 1 ? '' : 's'} declared lost
+          {lost === 1
+            ? t('wf.timeline.totalLossTitle.one', { glyph: GAP_CUE.glyph })
+            : t('wf.timeline.totalLossTitle.other', { glyph: GAP_CUE.glyph, count: lost })}
         </p>
         <p className="mt-1 text-gray-400">
-          No events were durably recorded for this run, but the journal shows{' '}
-          {lost} {lost === 1 ? 'was' : 'were'} allocated — every append was lost.
-          This is a data-loss report, not an idle run.
+          {lost === 1
+            ? t('wf.timeline.totalLossBody.one')
+            : t('wf.timeline.totalLossBody.other', { count: lost })}
         </p>
       </div>
     )
@@ -143,15 +147,15 @@ export function WorkflowTimeline({
             <button
               type="button"
               onClick={latest}
-              title="Select the newest event and follow new ones"
+              title={t('wf.timeline.latestTitle')}
               className="inline-flex items-center gap-1 rounded-lg border border-emerald-700/60 px-2 py-1 text-xs text-emerald-300 hover:bg-emerald-900/30"
             >
-              <ChevronsDown size={13} aria-hidden="true" /> Latest
+              <ChevronsDown size={13} aria-hidden="true" /> {t('wf.timeline.latest')}
             </button>
           )}
           {onLatest && following && live && (
             <span className="text-[11px] text-gray-500" data-testid="timeline-following">
-              Following the newest event
+              {t('wf.timeline.following')}
             </span>
           )}
         </div>
@@ -168,14 +172,17 @@ export function WorkflowTimeline({
       {/* ARIA live region: announces the selected event as playback advances. */}
       <div aria-live="polite" className="sr-only" data-testid="timeline-live">
         {selected
-          ? `Selected event ${selectedIndex + 1} of ${events.length}: ${labels[selectedIndex]}${
-              selected.step_id ? `, step ${selected.step_id}` : ''
-            }`
+          ? t('wf.timeline.liveSelected', {
+              index: selectedIndex + 1,
+              total: events.length,
+              label: labels[selectedIndex],
+              step: selected.step_id ? t('wf.timeline.stepPart', { stepId: selected.step_id }) : '',
+            })
           : ''}
       </div>
 
       {/* Ordered event list — declared gaps render as hatched segments. */}
-      <ol className="space-y-1" aria-label="Event timeline">
+      <ol className="space-y-1" aria-label={t('wf.timeline.listAria')}>
         {events.map((ev, i) => {
           const gap = gapByBeforeSeq.get(ev.seq)
           const outcome = eventOutcome(ev)
@@ -191,14 +198,20 @@ export function WorkflowTimeline({
               {gap && (
                 <li
                   data-testid="timeline-gap"
-                  aria-label={`${GAP_CUE.sr}: ${gap.missing_count} event(s) missing between seq ${gap.after_seq} and ${gap.before_seq}, reason ${gap.reason}`}
+                  aria-label={t('wf.timeline.gapAria', {
+                    sr: t('wf.gap.sr'),
+                    missing: gap.missing_count,
+                    after: gap.after_seq,
+                    before: gap.before_seq,
+                    reason: gap.reason,
+                  })}
                   className="flex items-center gap-2 my-1 px-3 py-1.5 rounded-sm border border-yellow-600/40 text-xs text-yellow-300 bg-[repeating-linear-gradient(45deg,rgba(250,204,21,0.12),rgba(250,204,21,0.12)_6px,transparent_6px,transparent_12px)]"
                 >
                   <GAP_CUE.Icon size={14} aria-hidden="true" className={GAP_CUE.color} />
-                  <span className="font-medium">Declared gap</span>
+                  <span className="font-medium">{t('wf.timeline.declaredGap')}</span>
                   <span aria-hidden="true">{GAP_CUE.glyph}</span>
                   <span className="text-yellow-400/80">
-                    {gap.missing_count} missing (seq {gap.after_seq}→{gap.before_seq}) · {gap.reason}
+                    {t('wf.timeline.gapText', { missing: gap.missing_count, after: gap.after_seq, before: gap.before_seq, reason: gap.reason })}
                   </span>
                 </li>
               )}
@@ -246,14 +259,19 @@ export function WorkflowTimeline({
           <li
             key={`trailing-${gap.before_seq}`}
             data-testid="timeline-trailing-gap"
-            aria-label={`${GAP_CUE.sr}: ${gap.missing_count} event(s) lost after seq ${gap.after_seq}; the run ended before they were recorded, reason ${gap.reason}`}
+            aria-label={t('wf.timeline.trailingGapAria', {
+              sr: t('wf.gap.sr'),
+              missing: gap.missing_count,
+              after: gap.after_seq,
+              reason: gap.reason,
+            })}
             className="flex items-center gap-2 my-1 px-3 py-1.5 rounded-sm border border-yellow-600/40 text-xs text-yellow-300 bg-[repeating-linear-gradient(45deg,rgba(250,204,21,0.12),rgba(250,204,21,0.12)_6px,transparent_6px,transparent_12px)]"
           >
             <GAP_CUE.Icon size={14} aria-hidden="true" className={GAP_CUE.color} />
-            <span className="font-medium">Trailing gap</span>
+            <span className="font-medium">{t('wf.timeline.trailingGap')}</span>
             <span aria-hidden="true">{GAP_CUE.glyph}</span>
             <span className="text-yellow-400/80">
-              {gap.missing_count} event(s) lost after seq {gap.after_seq} · {gap.reason}
+              {t('wf.timeline.trailingGapText', { missing: gap.missing_count, after: gap.after_seq, reason: gap.reason })}
             </span>
           </li>
         ))}

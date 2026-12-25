@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { CheckCircle, Info, X, XCircle } from 'lucide-react'
 import { useStore } from '../../store'
+import { useI18n } from '../../i18n'
 
 /** How long a message stays, the same as the app-wide toast it replaces here. */
 export const WORKFLOW_NOTICE_MS = 3000
@@ -28,6 +29,7 @@ const ICONS = {
  * so a message raised while the builder is open stays readable.
  */
 export function WorkflowNoticeBar() {
+  const { t } = useI18n()
   const notice = useStore(s => s.workflowNotice)
   const hide = useStore(s => s.hideWorkflowNotice)
   const register = useStore(s => s.registerWorkflowNoticeHost)
@@ -53,7 +55,7 @@ export function WorkflowNoticeBar() {
       <button
         type="button"
         onClick={hide}
-        aria-label="Dismiss message"
+        aria-label={t('wf.notice.dismissAria')}
         className="shrink-0 rounded p-0.5 opacity-70 hover:opacity-100"
       >
         <X size={14} aria-hidden="true" />

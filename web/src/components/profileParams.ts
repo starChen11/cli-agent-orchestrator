@@ -12,6 +12,7 @@
 
 import type { ProfileValidationMessage, ProfileValidationResponse } from '../api'
 import { LINE_BREAK_RE, MAX_PARAMS, MAX_PARAM_VALUE_CHARS, PARAM_KEY_RE, PLACEHOLDER_RE, quote } from './workflow/workflowYaml'
+import { t } from '../i18n'
 
 export type ParamType = 'string' | 'int' | 'bool'
 
@@ -93,23 +94,19 @@ function hasPlaceholder(value: string): boolean {
 }
 
 function defaultError(type: ParamType, value: string): string | null {
-  if (type === 'int') return INT_RE.test(value) ? null : 'Use a whole number, up to 18 digits.'
-  if (type === 'bool') return value === 'true' || value === 'false' ? null : 'Use true or false.'
-  if (LINE_BREAK_RE.test(value)) return 'Use one line.'
-  if (tooLong(value, MAX_PARAM_VALUE_CHARS)) return `Use at most ${MAX_PARAM_VALUE_CHARS} characters.`
-  if (hasPlaceholder(value)) {
-    return "A default can't hold a {{...}} placeholder. It is copied into workflow steps, where values are fixed when the workflow is built."
-  }
+  if (type === 'int') return INT_RE.test(value) ? null : t('paramErr.defaultInt')
+  if (type === 'bool') return value === 'true' || value === 'false' ? null : t('paramErr.defaultBool')
+  if (LINE_BREAK_RE.test(value)) return t('paramErr.oneLine')
+  if (tooLong(value, MAX_PARAM_VALUE_CHARS)) return t('paramErr.defaultMaxChars', { max: MAX_PARAM_VALUE_CHARS })
+  if (hasPlaceholder(value)) return t('paramErr.defaultPlaceholder')
   return null
 }
 
 function allowedValueError(type: ParamType, value: string): string | null {
-  if (type === 'int') return INT_RE.test(value) ? null : 'Each allowed value must be a whole number, up to 18 digits.'
-  if (LINE_BREAK_RE.test(value)) return 'Use one line for each allowed value.'
-  if (tooLong(value, MAX_PARAM_VALUE_CHARS)) return `Each allowed value can have at most ${MAX_PARAM_VALUE_CHARS} characters.`
-  if (hasPlaceholder(value)) {
-    return "An allowed value can't hold a {{...}} placeholder. Values are fixed when the workflow is built."
-  }
+  if (type === 'int') return INT_RE.test(value) ? null : t('paramErr.allowedInt')
+  if (LINE_BREAK_RE.test(value)) return t('paramErr.allowedOneLine')
+  if (tooLong(value, MAX_PARAM_VALUE_CHARS)) return t('paramErr.allowedMaxChars', { max: MAX_PARAM_VALUE_CHARS })
+  if (hasPlaceholder(value)) return t('paramErr.allowedPlaceholder')
   return null
 }
 
@@ -122,9 +119,9 @@ export function paramRowErrors(rows: ParamRow[]): ParamRowErrors[] {
   return rows.map(row => {
     const errors: ParamRowErrors = {}
 
-    if (row.name === '') errors.name = 'Enter a name.'
-    else if (!PARAM_KEY_RE.test(row.name)) errors.name = NAME_HINT
-    else if (seen.has(row.name)) errors.name = 'Another param has this name.'
+    if (row.name === '') errors.name = t('paramErr.nameEmpty')
+    else if (!PARAM_KEY_RE.test(row.name)) errors.name = t('paramErr.nameHint')
+    else if (seen.has(row.name)) errors.name = t('paramErr.nameDuplicate')
     seen.add(row.name)
 
     // The allowed values, compared the way the server compares them: an int by value.
@@ -132,24 +129,24 @@ export function paramRowErrors(rows: ParamRow[]): ParamRowErrors[] {
     let allowed: Set<string> | null = null
     const values = parseAllowed(row.allowed)
     if (values.length > 0) {
-      if (row.type === 'bool') errors.allowed = "A bool param can't have allowed values."
-      else if (values.length > MAX_ALLOWED_VALUES) errors.allowed = `Use at most ${MAX_ALLOWED_VALUES} allowed values.`
+      if (row.type === 'bool') errors.allowed = t('paramErr.boolNoAllowed')
+      else if (values.length > MAX_ALLOWED_VALUES) errors.allowed = t('paramErr.allowedMaxCount', { max: MAX_ALLOWED_VALUES })
       else {
         const problem = values.map(v => allowedValueError(row.type, v)).find(p => p !== null)
         if (problem) errors.allowed = problem
-        else if (new Set(values.map(key)).size !== values.length) errors.allowed = 'Each allowed value must be different.'
+        else if (new Set(values.map(key)).size !== values.length) errors.allowed = t('paramErr.allowedUnique')
         else allowed = new Set(values.map(key))
       }
     }
 
     if (row.default !== '') {
-      const problem = row.required ? "A required param can't have a default." : defaultError(row.type, row.default)
+      const problem = row.required ? t('paramErr.requiredNoDefault') : defaultError(row.type, row.default)
       if (problem) errors.default = problem
-      else if (allowed && !allowed.has(key(row.default))) errors.default = 'Use one of the allowed values.'
+      else if (allowed && !allowed.has(key(row.default))) errors.default = t('paramErr.defaultNotAllowed')
     }
 
-    if (LINE_BREAK_RE.test(row.description)) errors.description = 'Use one line.'
-    else if (tooLong(row.description, MAX_DESCRIPTION_CHARS)) errors.description = `Use at most ${MAX_DESCRIPTION_CHARS} characters.`
+    if (LINE_BREAK_RE.test(row.description)) errors.description = t('paramErr.oneLine')
+    else if (tooLong(row.description, MAX_DESCRIPTION_CHARS)) errors.description = t('paramErr.descMaxChars', { max: MAX_DESCRIPTION_CHARS })
 
     return errors
   })

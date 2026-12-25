@@ -13,6 +13,7 @@ import type { RunSummaryRow } from '../../api'
 import { Elapsed, runCue, SPIN_CLASS } from './stateCues'
 import { eventTimeMs, formatDuration } from './runView'
 import { formatRunStart, runSeconds, shortRunId, type StepProgress } from './runPage'
+import { useI18n } from '../../i18n'
 
 interface RunListProps {
   runs: RunSummaryRow[]
@@ -34,20 +35,23 @@ const COLUMNS = 'grid-cols-[7.5rem_minmax(0,1fr)_7.5rem_9.5rem_6rem_4.5rem_1rem]
 const COLUMNS_NO_WORKFLOW = 'grid-cols-[7.5rem_minmax(0,1fr)_minmax(0,1.2fr)_6rem_4.5rem_1rem]'
 
 function Duration({ run }: { run: RunSummaryRow }) {
+  const { t } = useI18n()
   const seconds = runSeconds(run.started_at, run.finished_at)
   if (seconds != null) return <>{formatDuration(seconds)}</>
   const start = eventTimeMs(run.started_at)
   if (LIVE_STATES.has(run.state) && start != null) return <Elapsed since={start} />
-  return <span className="text-gray-600">Unknown</span>
+  return <span className="text-gray-600">{t('wf.runList.unknown')}</span>
 }
 
-export function RunList({ runs, selectedRunId = null, loading, error, onSelect, progress = {}, showWorkflow = true, label = 'Workflow runs' }: RunListProps) {
+export function RunList({ runs, selectedRunId = null, loading, error, onSelect, progress = {}, showWorkflow = true, label }: RunListProps) {
+  const { t } = useI18n()
+  const resolvedLabel = label ?? t('wf.runList.label')
   const columns = showWorkflow ? COLUMNS : COLUMNS_NO_WORKFLOW
   if (loading) {
     return (
       <div className="flex items-center gap-2 text-sm text-gray-500 py-8 justify-center" role="status">
         <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-        Loading runs…
+        {t('wf.runList.loading')}
       </div>
     )
   }
@@ -63,7 +67,7 @@ export function RunList({ runs, selectedRunId = null, loading, error, onSelect, 
     return (
       <div className="flex flex-col items-center gap-2 text-sm text-gray-500 py-12" data-testid="runlist-empty">
         <Inbox size={24} className="text-gray-600" aria-hidden="true" />
-        No workflow runs yet.
+        {t('wf.runList.empty')}
       </div>
     )
   }
@@ -74,15 +78,15 @@ export function RunList({ runs, selectedRunId = null, loading, error, onSelect, 
         aria-hidden="true"
         className={`grid ${columns} gap-3 border-b border-gray-800 px-4 py-2 text-[10.5px] font-semibold uppercase tracking-wider text-gray-500`}
       >
-        <span>State</span>
-        {showWorkflow && <span>Workflow</span>}
-        <span>Run</span>
-        <span>Started</span>
-        <span>Duration</span>
-        <span>Steps</span>
+        <span>{t('wf.runList.colState')}</span>
+        {showWorkflow && <span>{t('wf.runList.colWorkflow')}</span>}
+        <span>{t('wf.runList.colRun')}</span>
+        <span>{t('wf.runList.colStarted')}</span>
+        <span>{t('wf.runList.colDuration')}</span>
+        <span>{t('wf.runList.colSteps')}</span>
         <span />
       </div>
-      <ul aria-label={label} className="divide-y divide-gray-800/70">
+      <ul aria-label={resolvedLabel} className="divide-y divide-gray-800/70">
         {runs.map(run => {
           const cue = runCue(run.state)
           const active = run.run_id === selectedRunId
@@ -93,7 +97,7 @@ export function RunList({ runs, selectedRunId = null, loading, error, onSelect, 
                 type="button"
                 onClick={() => onSelect(run.run_id)}
                 aria-current={active ? 'true' : undefined}
-                title={`Open run ${run.run_id}`}
+                title={t('wf.runList.openTitle', { runId: run.run_id })}
                 data-testid={`run-row-${run.run_id}`}
                 className={`grid w-full ${columns} items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-800/40 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500 ${
                   active ? 'bg-emerald-900/20' : ''
@@ -110,12 +114,12 @@ export function RunList({ runs, selectedRunId = null, loading, error, onSelect, 
                   </span>
                 )}
                 <span className="truncate font-mono text-xs text-gray-400">{shortRunId(run.run_id)}</span>
-                <span className="truncate text-xs tabular-nums text-gray-400">{formatRunStart(run.started_at) || 'Unknown'}</span>
+                <span className="truncate text-xs tabular-nums text-gray-400">{formatRunStart(run.started_at) || t('wf.runList.unknown')}</span>
                 <span className="truncate text-xs tabular-nums text-gray-400" data-testid="run-row-duration">
                   <Duration run={run} />
                 </span>
                 <span className="text-xs tabular-nums text-gray-400" data-testid="run-row-steps">
-                  {steps && steps.total > 0 ? `${steps.reached} of ${steps.total}` : ''}
+                  {steps && steps.total > 0 ? t('wf.runList.stepsOf', { reached: steps.reached, total: steps.total }) : ''}
                 </span>
                 <ChevronRight size={14} aria-hidden="true" className="text-gray-600" />
               </button>

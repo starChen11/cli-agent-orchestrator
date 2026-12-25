@@ -5,6 +5,7 @@
 
 import { useRef, useEffect } from 'react'
 import type { WorkflowEvent, GapMarker } from '../../api'
+import { useI18n } from '../../i18n'
 
 interface ScrubBarProps {
   events: WorkflowEvent[]
@@ -31,6 +32,7 @@ export function ScrubBar({
   onChange,
   focusOnUpdate,
 }: ScrubBarProps) {
+  const { t } = useI18n()
   const thumbRef = useRef<HTMLDivElement>(null)
   const max = Math.max(0, events.length - 1)
   const selected = events[selectedIndex]
@@ -69,16 +71,18 @@ export function ScrubBar({
   const trailingText = trailingGaps
     .map(
       g =>
-        `Trailing gap: ${g.missing_count} event(s) lost after event ${g.after_seq}` +
-        ` (${g.reason})`
+        t('wf.scrub.trailingGap', { count: g.missing_count, after: g.after_seq, reason: g.reason }),
     )
     .join('. ')
 
   const baseValueText = selected
-    ? `Event ${selectedIndex + 1} of ${events.length}: ${selected.event_type}${
-        selected.step_id ? ` (${selected.step_id})` : ''
-      }`
-    : 'No events'
+    ? t('wf.scrub.valueText', {
+        index: selectedIndex + 1,
+        total: events.length,
+        eventType: selected.event_type,
+        step: selected.step_id ? ` (${selected.step_id})` : '',
+      })
+    : t('wf.scrub.noEvents')
   const valueText = trailingText ? `${baseValueText}. ${trailingText}` : baseValueText
 
   return (
@@ -87,7 +91,7 @@ export function ScrubBar({
         ref={thumbRef}
         role="slider"
         tabIndex={events.length ? 0 : -1}
-        aria-label="Playback position"
+        aria-label={t('wf.scrub.aria')}
         aria-valuemin={0}
         aria-valuemax={max}
         aria-valuenow={selectedIndex}
@@ -114,8 +118,8 @@ export function ScrubBar({
               onClick={() => onChange(i)}
               title={
                 isGap
-                  ? `Declared gap before event ${i + 1} (${ev.event_type})`
-                  : `Event ${i + 1}: ${ev.event_type}`
+                  ? t('wf.scrub.gapTickTitle', { index: i + 1, eventType: ev.event_type })
+                  : t('wf.scrub.eventTickTitle', { index: i + 1, eventType: ev.event_type })
               }
               className={`absolute top-0 h-full w-1 -translate-x-1/2 ${
                 isGap ? 'bg-[repeating-linear-gradient(45deg,#facc15,#facc15_2px,transparent_2px,transparent_4px)]' : 'bg-gray-600'
@@ -133,7 +137,7 @@ export function ScrubBar({
             key={`trailing-${g.before_seq}`}
             data-testid="scrub-trailing-gap"
             aria-hidden="true"
-            title={`Trailing gap: ${g.missing_count} event(s) lost after event ${g.after_seq} (${g.reason})`}
+            title={t('wf.scrub.trailingGap', { count: g.missing_count, after: g.after_seq, reason: g.reason })}
             className="absolute top-0 right-0 h-full w-1.5 bg-[repeating-linear-gradient(45deg,#facc15,#facc15_2px,transparent_2px,transparent_4px)]"
           />
         ))}

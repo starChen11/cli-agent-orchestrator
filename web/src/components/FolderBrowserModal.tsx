@@ -3,6 +3,7 @@ import { AlertTriangle, CornerLeftUp, Folder, FolderOpen, Home, Loader2, X } fro
 import { api, ApiError, DirectoryListing, errorDetailText } from '../api'
 import { useGeneration } from '../hooks/useGeneration'
 import { useModalPresence } from './useModalPresence'
+import { useI18n } from '../i18n'
 
 export function joinChildPath(dirPath: string, child: string): string {
   const sep = dirPath.includes('\\') && !dirPath.includes('/') ? '\\' : '/'
@@ -31,6 +32,7 @@ export function FolderBrowserModal({
   onSelect,
   onClose,
 }: FolderBrowserModalProps) {
+  const { t } = useI18n()
   useModalPresence(open)
   const loadGen = useGeneration()
   const closeBtnRef = useRef<HTMLButtonElement>(null)
@@ -55,7 +57,7 @@ export function FolderBrowserModal({
     } catch (e: unknown) {
       if (!token.isCurrent()) return
       const apiErr = e as ApiError | undefined
-      setError(errorDetailText(apiErr) || apiErr?.message || 'Failed to list folders')
+      setError(errorDetailText(apiErr) || apiErr?.message || t('folderBrowser.listFailed'))
     } finally {
       if (token.isCurrent()) setLoading(false)
     }
@@ -111,13 +113,13 @@ export function FolderBrowserModal({
             <FolderOpen size={18} className="text-emerald-400" aria-hidden="true" />
           </div>
           <h3 id="folder-browser-title" className="text-base font-semibold text-white flex-1">
-            Browse Server Folders
+            {t('folderBrowser.title')}
           </h3>
           <button
             ref={closeBtnRef}
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t('common.close')}
             className="shrink-0 p-1 text-gray-500 hover:text-white rounded-sm transition-colors"
           >
             <X size={16} />
@@ -133,11 +135,11 @@ export function FolderBrowserModal({
             {listing ? listing.path : (requestedPath || '~')}
           </span>
           {loading && listing && (
-            <Loader2 size={14} className="animate-spin text-gray-400 shrink-0" aria-label="Loading" />
+            <Loader2 size={14} className="animate-spin text-gray-400 shrink-0" aria-label={t('folderBrowser.loading')} />
           )}
           <button
             type="button"
-            aria-label="Go to home directory"
+            aria-label={t('folderBrowser.goToHomeAria')}
             onClick={() => void loadDir(undefined)}
             className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded-md transition-colors shrink-0"
           >
@@ -162,7 +164,7 @@ export function FolderBrowserModal({
                       onClick={() => void loadDir(undefined)}
                       className="rounded-md bg-gray-800 hover:bg-gray-700 px-2.5 py-1 text-xs font-medium text-gray-200 transition-colors"
                     >
-                      Go to Home
+                      {t('folderBrowser.goToHome')}
                     </button>
                   )}
                   <button
@@ -170,7 +172,7 @@ export function FolderBrowserModal({
                     onClick={() => void loadDir(requestedPath)}
                     className="rounded-md bg-gray-800 hover:bg-gray-700 px-2.5 py-1 text-xs font-medium text-gray-200 transition-colors"
                   >
-                    Retry
+                    {t('common.retry')}
                   </button>
                 </div>
               )}
@@ -185,7 +187,7 @@ export function FolderBrowserModal({
               className="flex items-center justify-center gap-2 py-12 text-sm text-gray-400"
             >
               <Loader2 size={16} className="animate-spin" />
-              Loading folders...
+              {t('folderBrowser.loadingFolders')}
             </div>
           )}
 
@@ -209,7 +211,7 @@ export function FolderBrowserModal({
                   data-testid="folder-browser-empty"
                   className="py-8 text-center text-sm text-gray-500"
                 >
-                  No subfolders in this directory.
+                  {t('folderBrowser.empty')}
                 </p>
               ) : (
                 listing.dirs.map(name => {
@@ -244,7 +246,7 @@ export function FolderBrowserModal({
                 data-testid="folder-browser-already-added"
                 className="text-xs text-amber-400/90"
               >
-                Already in profile directories
+                {t('folderBrowser.alreadyAdded')}
               </span>
             )}
           </div>
@@ -254,7 +256,7 @@ export function FolderBrowserModal({
               onClick={onClose}
               className="px-4 py-2 text-sm font-medium text-gray-300 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="button"
@@ -265,7 +267,7 @@ export function FolderBrowserModal({
               }}
               className="px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 rounded-lg transition-colors"
             >
-              Select this folder
+              {t('folderBrowser.selectThis')}
             </button>
           </div>
         </div>

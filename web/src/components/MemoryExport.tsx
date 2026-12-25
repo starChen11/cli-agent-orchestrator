@@ -10,8 +10,10 @@ import { useEffect, useState } from 'react'
 import { Download, Loader2 } from 'lucide-react'
 import { api, MemorySummary } from '../api'
 import { useStore } from '../store'
+import { useI18n } from '../i18n'
 
 export function MemoryExport({ memories }: { memories: MemorySummary[] }) {
+  const { t } = useI18n()
   const showSnackbar = useStore(s => s.showSnackbar)
   const [open, setOpen] = useState(false)
   const [scope, setScope] = useState<'global' | 'project'>('global')
@@ -41,9 +43,9 @@ export function MemoryExport({ memories }: { memories: MemorySummary[] }) {
       a.click()
       a.remove()
       URL.revokeObjectURL(url)
-      showSnackbar({ type: 'success', message: `Exported ${scope} memories` })
+      showSnackbar({ type: 'success', message: t('memoryExport.exported', { scope }) })
     } catch (e: any) {
-      showSnackbar({ type: 'error', message: e?.detail || e?.message || 'Export failed' })
+      showSnackbar({ type: 'error', message: e?.detail || e?.message || t('memoryExport.failed') })
     } finally {
       setBusy(false)
     }
@@ -57,14 +59,14 @@ export function MemoryExport({ memories }: { memories: MemorySummary[] }) {
         aria-expanded={open}
         className="flex items-center gap-2 border border-gray-700 hover:bg-gray-800 text-gray-200 text-sm font-medium px-3 py-2 rounded-lg transition-colors"
       >
-        <Download size={14} aria-hidden="true" /> Export (OKF)
+        <Download size={14} aria-hidden="true" /> {t('memoryExport.button')}
       </button>
       {open && (
         <div className="absolute right-0 z-10 mt-1 w-72 space-y-2 rounded-lg border border-gray-700 bg-gray-900 p-3 shadow-lg text-xs">
           <label className="block">
-            <span className="text-gray-400">Scope</span>
+            <span className="text-gray-400">{t('memoryExport.scope')}</span>
             <select
-              aria-label="Export scope"
+              aria-label={t('memoryExport.scopeAria')}
               value={scope}
               onChange={e => setScope(e.target.value as 'global' | 'project')}
               className="mt-1 w-full rounded border border-gray-700 bg-gray-900 py-1 pl-2 pr-8 text-gray-200"
@@ -75,9 +77,9 @@ export function MemoryExport({ memories }: { memories: MemorySummary[] }) {
           </label>
           {scope === 'project' && (
             <label className="block">
-              <span className="text-gray-400">Project scope id</span>
+              <span className="text-gray-400">{t('memoryExport.projectScopeId')}</span>
               <input
-                aria-label="Project scope id"
+                aria-label={t('memoryExport.projectScopeId')}
                 list="memory-export-project-ids"
                 value={scopeId}
                 onChange={e => setScopeId(e.target.value)}
@@ -90,9 +92,9 @@ export function MemoryExport({ memories }: { memories: MemorySummary[] }) {
           )}
           <label className="flex items-center gap-2 text-gray-300">
             <input type="checkbox" checked={redact} onChange={e => setRedact(e.target.checked)} />
-            Redact secrets
+            {t('memoryExport.redact')}
           </label>
-          <p className="text-gray-500">Session and agent memories are private and are never exported here.</p>
+          <p className="text-gray-500">{t('memoryExport.privateNote')}</p>
           <button
             type="button"
             onClick={download}
@@ -100,7 +102,7 @@ export function MemoryExport({ memories }: { memories: MemorySummary[] }) {
             className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-1.5 font-medium text-white hover:bg-emerald-600 disabled:opacity-50"
           >
             {busy ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <Download size={13} aria-hidden="true" />}
-            Download
+            {t('memoryExport.download')}
           </button>
         </div>
       )}

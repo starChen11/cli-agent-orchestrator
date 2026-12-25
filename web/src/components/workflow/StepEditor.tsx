@@ -25,6 +25,7 @@ import { api, type ApiError, type ProfileSearchResult, type ProviderInfo } from 
 import { useStore } from '../../store'
 import { useGeneration } from '../../hooks/useGeneration'
 import { ProfileEditorModal } from '../ProfileEditorModal'
+import { t, useI18n, type MessageKey } from '../../i18n'
 import {
   ANSWER_TYPES,
   ANSWER_TYPE_LABELS,
@@ -82,22 +83,32 @@ export interface StepEditorProps {
 
 type Lookup = 'idle' | 'loading' | 'from-profile' | 'no-provider' | 'error'
 
-const LOOKUP_HINTS: Partial<Record<Lookup, string>> = {
-  'from-profile': 'From the profile.',
-  'no-provider': 'This profile names no provider. Pick one.',
-  error: 'Could not read the profile. Pick a provider.',
+const LOOKUP_HINT_KEYS: Partial<Record<Lookup, MessageKey>> = {
+  'from-profile': 'wf.stepEditor.lookup.fromProfile',
+  'no-provider': 'wf.stepEditor.lookup.noProfileProvider',
+  error: 'wf.stepEditor.lookup.error',
 }
 
-const CALL_LABELS: Record<StepCall, string> = {
-  handoff: 'handoff',
-  assign: 'assign (not built yet)',
-  send_message: 'send_message (not built yet)',
+const CALL_LABEL_KEYS: Partial<Record<StepCall, MessageKey>> = {
+  assign: 'wf.stepEditor.call.assign',
+  send_message: 'wf.stepEditor.call.send_message',
 }
 
-const CALL_HINTS: Record<StepCall, string> = {
-  handoff: 'Starts the agent, sends the prompt and waits for the answer.',
-  assign: 'Starts the agent and moves on without waiting.',
-  send_message: 'Sends the prompt to an agent that an earlier step started.',
+const CALL_HINT_KEYS: Record<StepCall, MessageKey> = {
+  handoff: 'wf.stepEditor.callHint.handoff',
+  assign: 'wf.stepEditor.callHint.assign',
+  send_message: 'wf.stepEditor.callHint.send_message',
+}
+
+const OP_KEYS: Record<ConditionOp, MessageKey> = {
+  '==': 'wf.flow.op.eq',
+  '!=': 'wf.flow.op.ne',
+  '>': 'wf.flow.op.gt',
+  '>=': 'wf.flow.op.ge',
+  '<': 'wf.flow.op.lt',
+  '<=': 'wf.flow.op.le',
+  contains: 'wf.flow.op.contains',
+  '!contains': 'wf.flow.op.notContains',
 }
 
 const fieldBase = (invalid: boolean, width: string) =>
@@ -135,9 +146,9 @@ function FieldError({ message }: { message?: string }) {
 export function paramSpaceWarning(value: string): string | null {
   const starts = /^\s/.test(value)
   const ends = /\s$/.test(value)
-  if (starts && ends) return 'This value starts and ends with a space.'
-  if (starts) return 'This value starts with a space.'
-  if (ends) return 'This value ends with a space.'
+  if (starts && ends) return t('wf.stepEditor.spaceBoth')
+  if (starts) return t('wf.stepEditor.spaceStart')
+  if (ends) return t('wf.stepEditor.spaceEnd')
   return null
 }
 
@@ -148,8 +159,8 @@ function SpaceWarning({ id, message }: { id: string; message: string | null }) {
 
 /** The placeholder of a declared param's text field: its default, or a hint at its type. */
 function declaredPlaceholder(param: DeclaredParam): string {
-  if (param.default !== null) return `default: ${param.default}`
-  return param.type === 'int' ? 'a whole number' : 'value'
+  if (param.default !== null) return t('wf.stepEditor.defaultPlaceholder', { value: param.default })
+  return param.type === 'int' ? t('wf.stepEditor.wholeNumber') : t('wf.stepEditor.value')
 }
 
 /**
@@ -178,6 +189,7 @@ function DeclaredParamRow({ param, value, error, label, descriptionId, onChange 
   descriptionId: string
   onChange: (value: string) => void
 }) {
+  const { t } = useI18n()
   const warning = paramSpaceWarning(value)
   const warningId = `${descriptionId}-space`
   const describedBy = [param.description ? descriptionId : null, warning ? warningId : null].filter(Boolean).join(' ')
@@ -192,8 +204,12 @@ function DeclaredParamRow({ param, value, error, label, descriptionId, onChange 
   const shown = choices && value !== '' && !choices.includes(value) ? [value, ...choices] : choices
   const control = shown ? (
     <select {...common} value={value} onChange={e => onChange(e.target.value)} className={selectClass(!!error)}>
-      {!param.required && <option value="">{param.default !== null ? `not set (default: ${param.default})` : 'not set'}</option>}
-      {param.required && value === '' && <option value="" disabled>Pick a value</option>}
+      {!param.required && (
+        <option value="">
+          {param.default !== null ? t('wf.stepEditor.notSetDefault', { value: param.default }) : t('wf.stepEditor.notSet')}
+        </option>
+      )}
+      {param.required && value === '' && <option value="" disabled>{t('wf.stepEditor.pickValue')}</option>}
       {shown.map(c => <option key={c} value={c}>{c}</option>)}
     </select>
   ) : (
@@ -274,6 +290,7 @@ function ConditionFields({ condition, names, labels, errors, onChange }: {
   /** Given the newest condition, the one to replace it with. */
   onChange: (update: (current: BuilderCondition) => BuilderCondition) => void
 }) {
+  const { t } = useI18n()
   const picked = names.find(e => e.stepId === condition.stepId && e.field.name === condition.field) ?? null
   const type: AnswerType | null = picked?.field.type ?? null
   const values = picked ? allowedValues(picked.field) : []
@@ -309,11 +326,11 @@ function ConditionFields({ condition, names, labels, errors, onChange }: {
       >
         {!picked && (
           <option value={nameKey(condition.stepId, condition.field)}>
-            {condition.stepId && condition.field ? `${condition.stepId} › ${condition.field}` : 'Pick a name'}
+            {condition.stepId && condition.field ? `${condition.stepId} › ${condition.field}` : t('wf.stepEditor.pickName')}
           </option>
         )}
         {groups.map((g, k) => (
-          <optgroup key={`${g.stepId}-${k}`} label={`${g.stepId} returns`}>
+          <optgroup key={`${g.stepId}-${k}`} label={t('wf.stepEditor.returnsGroup', { stepId: g.stepId })}>
             {g.names.map(name => (
               <option key={name.field.name} value={nameKey(name.stepId, name.field.name)}>
                 {`${name.stepId} › ${name.field.name}`}
@@ -330,7 +347,7 @@ function ConditionFields({ condition, names, labels, errors, onChange }: {
         className={selectClass(!!errors.op, 'w-auto')}
       >
         {(ops.includes(condition.op) ? ops : [...ops, condition.op]).map(op => (
-          <option key={op} value={op}>{CONDITION_OP_LABELS[op]}</option>
+          <option key={op} value={op}>{t(OP_KEYS[op])}</option>
         ))}
       </select>
       {choices ? (
@@ -341,7 +358,7 @@ function ConditionFields({ condition, names, labels, errors, onChange }: {
           onChange={e => setValue(e.target.value)}
           className={`min-w-[8rem] flex-1 font-mono ${selectClass(!!errors.value, '')}`}
         >
-          {!choices.includes(condition.value) && <option value={condition.value}>{condition.value || 'Pick a value'}</option>}
+          {!choices.includes(condition.value) && <option value={condition.value}>{condition.value || t('wf.stepEditor.pickValue')}</option>}
           {choices.map(v => <option key={v} value={v}>{v}</option>)}
         </select>
       ) : (
@@ -351,7 +368,7 @@ function ConditionFields({ condition, names, labels, errors, onChange }: {
           value={condition.value}
           onChange={e => setValue(e.target.value)}
           inputMode={type === 'integer' ? 'numeric' : undefined}
-          placeholder={isTextOp(condition.op) ? 'text to look for' : type === 'integer' ? 'a whole number' : 'value'}
+          placeholder={isTextOp(condition.op) ? t('wf.stepEditor.textToLookFor') : type === 'integer' ? t('wf.stepEditor.wholeNumber') : t('wf.stepEditor.value')}
           spellCheck={false}
           className={`min-w-[8rem] flex-1 font-mono ${fieldClass(!!errors.value, '')}`}
         />
@@ -371,6 +388,7 @@ function RunThisStep({ n, condition, earlier, errors, onChange }: {
   errors: BuilderErrors
   onChange: (patch: StepPatch) => void
 }) {
+  const { t } = useI18n()
   const picked = condition ? (earlier.find(e => e.stepId === condition.stepId && e.field.name === condition.field) ?? null) : null
   const type: AnswerType | null = picked?.field.type ?? null
   const values = picked ? allowedValues(picked.field) : []
@@ -382,32 +400,36 @@ function RunThisStep({ n, condition, earlier, errors, onChange }: {
 
   const hint = !condition
     ? earlier.length === 0
-      ? 'Only if needs an earlier step with an answer format.'
-      : 'Runs every time.'
+      ? t('wf.stepEditor.runHintNoEarlier')
+      : t('wf.stepEditor.runHintAlways')
     : isTextOp(condition.op)
-      ? 'Decided when the run reaches this step. The match ignores case. If it does not match, the step is skipped, and the run page says why.'
+      ? t('wf.stepEditor.runHintText')
       : type === 'string' && values.length === 0
-        ? 'An agent rarely writes the same words twice. Use contains, or give the field allowed values.'
-        : 'Decided when the run reaches this step. If it does not match, the step is skipped, and the run page says why.'
+        ? t('wf.stepEditor.runHintString')
+        : t('wf.stepEditor.runHintOther')
 
   return (
     <div data-testid={`step-${n}-run`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-gray-400">Run this step</span>
+        <span className="text-xs text-gray-400">{t('wf.stepEditor.runThisStep')}</span>
         <select
-          aria-label={`When step ${n} runs`}
+          aria-label={t('wf.stepEditor.whenRunsAria', { n })}
           value={condition ? 'if' : 'always'}
           onChange={e => (e.target.value === 'if' ? turnOn() : onChange({ condition: null }))}
           className={selectClass(false, 'w-auto')}
         >
-          <option value="always">Always</option>
-          <option value="if" disabled={earlier.length === 0 && !condition}>Only if</option>
+          <option value="always">{t('wf.stepEditor.always')}</option>
+          <option value="if" disabled={earlier.length === 0 && !condition}>{t('wf.stepEditor.onlyIf')}</option>
         </select>
         {condition && (
           <ConditionFields
             condition={condition}
             names={earlier}
-            labels={{ name: `What step ${n} checks`, op: `How step ${n} compares`, value: `Value step ${n} compares with` }}
+            labels={{
+              name: t('wf.stepEditor.checksAria', { n }),
+              op: t('wf.stepEditor.comparesAria', { n }),
+              value: t('wf.stepEditor.valueComparesAria', { n }),
+            }}
             errors={{ field: fieldError, op: opError, value: valueError }}
             onChange={update => onChange(s => (s.condition ? { condition: update(s.condition) } : {}))}
           />
@@ -425,7 +447,7 @@ function RunThisStep({ n, condition, earlier, errors, onChange }: {
 const BLANK_CONDITION: BuilderCondition = { stepId: '', field: '', op: '==', value: '' }
 
 /** The select of where a path goes: one of the steps below, or the end of the run. */
-function GoesTo({ label, value, below, invalid, onChange, endLabel = 'End the run' }: {
+function GoesTo({ label, value, below, invalid, onChange, endLabel }: {
   label: string
   value: string
   below: string[]
@@ -433,6 +455,7 @@ function GoesTo({ label, value, below, invalid, onChange, endLabel = 'End the ru
   onChange: (to: string) => void
   endLabel?: string
 }) {
+  const { t } = useI18n()
   return (
     <select
       aria-label={label}
@@ -441,7 +464,7 @@ function GoesTo({ label, value, below, invalid, onChange, endLabel = 'End the ru
       onChange={e => onChange(e.target.value)}
       className={`font-mono ${selectClass(invalid, 'w-auto max-w-[14rem]')}`}
     >
-      <option value="">{endLabel}</option>
+      <option value="">{endLabel ?? t('wf.stepEditor.endTheRun')}</option>
       {/* A target no step below carries stays visible, so its error makes sense. */}
       {value !== '' && !below.includes(value) && <option value={value}>{value}</option>}
       {below.map(id => <option key={id} value={id}>{id}</option>)}
@@ -474,6 +497,7 @@ function ThenThisStep({ n, next, below, readable, hasCondition, errors, onChange
   errors: BuilderErrors
   onChange: (patch: StepPatch) => void
 }) {
+  const { t } = useI18n()
   const cases = next.kind === 'decide' ? next.cases : []
   const otherwise = cases.length > 0 && cases[cases.length - 1].condition === null ? cases[cases.length - 1] : null
   const whenCases = otherwise ? cases.slice(0, -1) : cases
@@ -506,54 +530,54 @@ function ThenThisStep({ n, next, below, readable, hasCondition, errors, onChange
 
   const hint =
     next.kind === 'end'
-      ? 'The run ends after this step. Every step after it is skipped.'
+      ? t('wf.stepEditor.thenHintEnd')
       : next.kind === 'step'
         ? below.length === 0
-          ? 'Nothing comes after this step, so it can only end the run.'
-          : 'The run goes straight to this step, whatever this step answers.'
-        : 'The first case that holds wins, so the order matters. Otherwise covers every other answer.'
+          ? t('wf.stepEditor.thenHintNoBelow')
+          : t('wf.stepEditor.thenHintStep')
+        : t('wf.stepEditor.thenHintDecide')
   // A step that decides cannot also have a `when`: the server refuses both on one step.
   const noDecide = below.length === 0 || hasCondition
 
   return (
     <div data-testid={`step-${n}-then`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-gray-400">Then</span>
+        <span className="text-xs text-gray-400">{t('wf.stepEditor.then')}</span>
         <select
-          aria-label={`What happens after step ${n}`}
+          aria-label={t('wf.stepEditor.afterStepAria', { n })}
           value={next.kind}
           onChange={e => setMode(e.target.value as BuilderNext['kind'])}
           className={selectClass(!!errors.next, 'w-auto')}
         >
-          <option value="step" disabled={below.length === 0 && next.kind !== 'step'}>Go to a step</option>
-          <option value="end">End the run</option>
-          <option value="decide" disabled={noDecide && next.kind !== 'decide'}>Decide</option>
+          <option value="step" disabled={below.length === 0 && next.kind !== 'step'}>{t('wf.stepEditor.goToStep')}</option>
+          <option value="end">{t('wf.stepEditor.endTheRun')}</option>
+          <option value="decide" disabled={noDecide && next.kind !== 'decide'}>{t('wf.stepEditor.decide')}</option>
         </select>
         {next.kind === 'step' && (
           <GoesTo
-            label={`Step ${n} goes to`}
+            label={t('wf.stepEditor.stepGoesToAria', { n })}
             value={next.to}
             below={below}
             invalid={!!errors.next}
-            endLabel="Pick a step"
+            endLabel={t('wf.stepEditor.pickStep')}
             onChange={to => onChange({ next: { kind: 'step', to } })}
           />
         )}
       </div>
 
       {next.kind === 'decide' && (
-        <ol className="mt-1.5 space-y-1.5" aria-label={`Cases of step ${n}`}>
+        <ol className="mt-1.5 space-y-1.5" aria-label={t('wf.stepEditor.casesAria', { n })}>
           {whenCases.map((c, j) => (
             <li key={j} data-testid={`step-${n}-case-${j + 1}`}>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-gray-400">{j === 0 ? 'If' : 'Else if'}</span>
+                <span className="text-xs text-gray-400">{j === 0 ? t('wf.stepEditor.if') : t('wf.stepEditor.elseIf')}</span>
                 <ConditionFields
                   condition={c.condition ?? BLANK_CONDITION}
                   names={readable}
                   labels={{
-                    name: `What step ${n} case ${j + 1} checks`,
-                    op: `How step ${n} case ${j + 1} compares`,
-                    value: `Value step ${n} case ${j + 1} compares with`,
+                    name: t('wf.stepEditor.caseChecksAria', { n, j: j + 1 }),
+                    op: t('wf.stepEditor.caseComparesAria', { n, j: j + 1 }),
+                    value: t('wf.stepEditor.caseValueAria', { n, j: j + 1 }),
                   }}
                   errors={{
                     field: errors[`next.${j}.field`],
@@ -562,9 +586,9 @@ function ThenThisStep({ n, next, below, readable, hasCondition, errors, onChange
                   }}
                   onChange={update => setCase(j, current => ({ ...current, condition: update(current.condition ?? BLANK_CONDITION) }))}
                 />
-                <span className="text-xs text-gray-400">go to</span>
+                <span className="text-xs text-gray-400">{t('wf.stepEditor.goTo')}</span>
                 <GoesTo
-                  label={`Step ${n} case ${j + 1} goes to`}
+                  label={t('wf.stepEditor.caseGoesToAria', { n, j: j + 1 })}
                   value={c.to}
                   below={below}
                   invalid={!!errors[`next.${j}.to`]}
@@ -573,7 +597,7 @@ function ThenThisStep({ n, next, below, readable, hasCondition, errors, onChange
                 <button
                   type="button"
                   onClick={() => removeCase(j)}
-                  aria-label={`Remove step ${n} case ${j + 1}`}
+                  aria-label={t('wf.stepEditor.removeCaseAria', { n, j: j + 1 })}
                   className="shrink-0 p-1 text-gray-500 hover:text-red-400"
                 >
                   <X size={14} aria-hidden="true" />
@@ -588,9 +612,9 @@ function ThenThisStep({ n, next, below, readable, hasCondition, errors, onChange
           {otherwise && (
             <li data-testid={`step-${n}-otherwise`}>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-gray-400">Otherwise go to</span>
+                <span className="text-xs text-gray-400">{t('wf.stepEditor.otherwiseGoTo')}</span>
                 <GoesTo
-                  label={`Step ${n} otherwise goes to`}
+                  label={t('wf.stepEditor.otherwiseGoesToAria', { n })}
                   value={otherwise.to}
                   below={below}
                   invalid={!!errors[`next.${cases.length - 1}.to`]}
@@ -599,7 +623,7 @@ function ThenThisStep({ n, next, below, readable, hasCondition, errors, onChange
                 <button
                   type="button"
                   onClick={() => removeCase(cases.length - 1)}
-                  aria-label={`Remove step ${n} otherwise`}
+                  aria-label={t('wf.stepEditor.removeOtherwiseAria', { n })}
                   className="shrink-0 p-1 text-gray-500 hover:text-red-400"
                 >
                   <X size={14} aria-hidden="true" />
@@ -614,7 +638,7 @@ function ThenThisStep({ n, next, below, readable, hasCondition, errors, onChange
               onClick={addCase}
               className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200"
             >
-              <Plus size={13} aria-hidden="true" /> Add case
+              <Plus size={13} aria-hidden="true" /> {t('wf.stepEditor.addCase')}
             </button>
             {!otherwise && (
               <button
@@ -622,7 +646,7 @@ function ThenThisStep({ n, next, below, readable, hasCondition, errors, onChange
                 onClick={() => setCases(current => [...current, { condition: null, to: '' }])}
                 className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200"
               >
-                <Plus size={13} aria-hidden="true" /> Add Otherwise
+                <Plus size={13} aria-hidden="true" /> {t('wf.stepEditor.addOtherwise')}
               </button>
             )}
           </li>
@@ -647,6 +671,7 @@ function AnswerFormat({ n, stepId, answer, errors, onChange }: {
   errors: BuilderErrors
   onChange: (patch: StepPatch) => void
 }) {
+  const { t } = useI18n()
   const setField = (j: number, patch: (field: AnswerField) => Partial<AnswerField>) =>
     onChange(s => ({ answer: s.answer.map((f, k) => (k === j ? { ...f, ...patch(f) } : f)) }))
   const add = () => onChange(s => ({ answer: [...s.answer, { name: '', type: 'string', allowed: '' }] }))
@@ -655,11 +680,10 @@ function AnswerFormat({ n, stepId, answer, errors, onChange }: {
   return (
     <fieldset className="space-y-1.5" data-testid={`step-${n}-answer`}>
       <legend className="text-xs text-gray-400">
-        Answer format <span className="text-gray-600">optional</span>
+        {t('wf.stepEditor.answerFormat')} <span className="text-gray-600">{t('wf.stepEditor.optional')}</span>
       </legend>
       <p className="text-[11px] text-gray-500">
-        The names this step returns, and what each holds. CAO asks the agent to return them. A later step can run
-        only when one of them matches, and its prompt can use one as{' '}
+        {t('wf.stepEditor.answerHelpBefore')}
         <code className="font-mono text-gray-400">{`{{steps.${stepId || 'ID'}.output.NAME}}`}</code>.
       </p>
       {answer.map((field, j) => {
@@ -669,16 +693,16 @@ function AnswerFormat({ n, stepId, answer, errors, onChange }: {
           <div key={j}>
             <div className="flex items-center gap-2">
               <input
-                aria-label={`Step ${n} answer field ${j + 1} name`}
+                aria-label={t('wf.stepEditor.answerFieldNameAria', { n, j: j + 1 })}
                 aria-invalid={!!nameError}
                 value={field.name}
                 onChange={e => setField(j, () => ({ name: e.target.value }))}
-                placeholder="name"
+                placeholder={t('wf.stepEditor.answerFieldNamePlaceholder')}
                 spellCheck={false}
                 className={`font-mono ${fieldClass(!!nameError, 'w-40 shrink-0')}`}
               />
               <select
-                aria-label={`Step ${n} answer field ${j + 1} type`}
+                aria-label={t('wf.stepEditor.answerFieldTypeAria', { n, j: j + 1 })}
                 value={field.type}
                 onChange={e => {
                   const type = e.target.value as AnswerType
@@ -686,22 +710,22 @@ function AnswerFormat({ n, stepId, answer, errors, onChange }: {
                 }}
                 className={selectClass(false, 'w-36 shrink-0')}
               >
-                {ANSWER_TYPES.map(t => <option key={t} value={t}>{ANSWER_TYPE_LABELS[t]}</option>)}
+                {ANSWER_TYPES.map(typeOpt => <option key={typeOpt} value={typeOpt}>{t(`wf.yaml.answerType.${typeOpt}`)}</option>)}
               </select>
               <input
-                aria-label={`Step ${n} answer field ${j + 1} allowed values`}
+                aria-label={t('wf.stepEditor.answerFieldAllowedAria', { n, j: j + 1 })}
                 aria-invalid={!!allowedError}
                 value={field.allowed}
                 disabled={field.type === 'boolean'}
                 onChange={e => setField(j, () => ({ allowed: e.target.value }))}
-                placeholder={field.type === 'boolean' ? 'true or false' : 'allowed values, separated by commas (optional)'}
+                placeholder={field.type === 'boolean' ? t('wf.stepEditor.trueOrFalse') : t('wf.stepEditor.allowedPlaceholder')}
                 spellCheck={false}
                 className={`disabled:opacity-60 ${fieldClass(!!allowedError, 'min-w-0 flex-1')}`}
               />
               <button
                 type="button"
                 onClick={() => remove(j)}
-                aria-label={`Remove step ${n} answer field ${j + 1}`}
+                aria-label={t('wf.stepEditor.removeAnswerFieldAria', { n, j: j + 1 })}
                 className="shrink-0 p-1 text-gray-500 hover:text-red-400"
               >
                 <X size={14} aria-hidden="true" />
@@ -720,11 +744,11 @@ function AnswerFormat({ n, stepId, answer, errors, onChange }: {
           disabled={answer.length >= MAX_ANSWER_FIELDS}
           className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200 disabled:opacity-50"
         >
-          <Plus size={13} aria-hidden="true" /> Add field
+          <Plus size={13} aria-hidden="true" /> {t('wf.stepEditor.addField')}
         </button>
         {answer.length > 0 && (
           <span className="text-[11px] text-gray-500" data-testid={`step-${n}-answer-example`}>
-            The agent returns, for example: <code className="font-mono text-gray-300">{exampleAnswer(answer)}</code>
+            {t('wf.stepEditor.exampleAnswer')}<code className="font-mono text-gray-300">{exampleAnswer(answer)}</code>
           </span>
         )}
       </div>
@@ -733,6 +757,7 @@ function AnswerFormat({ n, stepId, answer, errors, onChange }: {
 }
 
 export function StepEditor({ step, index, errors = {}, providers, earlier = [], readable, below = [], onChange }: StepEditorProps) {
+  const { t } = useI18n()
   const n = index + 1
   const showNotice = useStore(s => s.showWorkflowNotice)
   const uid = useId()
@@ -762,7 +787,7 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
           setSearchError(null)
         })
         .catch((e: ApiError) => {
-          if (token.isCurrent()) setSearchError(e?.detail || e?.message || 'Search failed')
+          if (token.isCurrent()) setSearchError(e?.detail || e?.message || t('wf.stepEditor.searchFailed'))
         })
         .finally(() => {
           if (token.isCurrent()) setSearching(false)
@@ -858,9 +883,9 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
   return (
     <div className="space-y-3">
       <label className="block">
-        <span className="text-xs text-gray-400">Step id</span>
+        <span className="text-xs text-gray-400">{t('wf.stepEditor.stepId')}</span>
         <input
-          aria-label={`Step ${n} id`}
+          aria-label={t('wf.stepEditor.stepIdAria', { n })}
           aria-invalid={!!errors.id}
           value={step.id}
           onChange={e => onChange({ id: e.target.value })}
@@ -875,7 +900,7 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
       )}
 
       <div>
-        <span className="text-xs text-gray-400">Agent profile</span>
+        <span className="text-xs text-gray-400">{t('wf.stepEditor.agentProfile')}</span>
         {step.agent ? (
           <div className="mt-1 flex items-center gap-2">
             <span className="truncate rounded-sm bg-gray-800 px-2 py-0.5 font-mono text-sm text-gray-100" data-testid={`step-${n}-agent`}>
@@ -884,39 +909,39 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
             <button
               type="button"
               onClick={() => setCloneSource(step.agent)}
-              aria-label={`Clone profile ${step.agent}`}
+              aria-label={t('wf.stepEditor.cloneProfileAria', { name: step.agent })}
               className="inline-flex items-center gap-1 rounded-lg border border-gray-700 px-2 py-0.5 text-xs text-gray-300 hover:bg-gray-800"
             >
-              <Copy size={12} aria-hidden="true" /> Clone
+              <Copy size={12} aria-hidden="true" /> {t('wf.stepEditor.clone')}
             </button>
-            {lookup === 'loading' && <Loader2 size={12} className="animate-spin text-gray-500" aria-label="Reading the profile" />}
+            {lookup === 'loading' && <Loader2 size={12} className="animate-spin text-gray-500" aria-label={t('wf.stepEditor.readingProfileAria')} />}
           </div>
         ) : (
-          <p className="mt-1 text-xs text-gray-500">No profile picked yet. Search for one below.</p>
+          <p className="mt-1 text-xs text-gray-500">{t('wf.stepEditor.noProfilePicked')}</p>
         )}
         <div className="relative mt-1.5">
           <Search size={13} aria-hidden="true" className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-gray-500" />
           <input
             type="search"
-            aria-label={`Search profiles for step ${n}`}
+            aria-label={t('wf.stepEditor.searchProfilesAria', { n })}
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Search profiles by name, role or capability"
+            placeholder={t('wf.stepEditor.searchProfilesPlaceholder')}
             className={`pl-7 ${fieldClass(!!errors.agent && !step.agent)}`}
           />
         </div>
-        {searching && <p className="mt-1 text-xs text-gray-500">Searching...</p>}
+        {searching && <p className="mt-1 text-xs text-gray-500">{t('wf.stepEditor.searching')}</p>}
         {searchError && <p className="mt-1 text-xs text-red-400" role="alert">{searchError}</p>}
         {results && !searching && (results.length === 0 ? (
-          <p className="mt-1 text-xs text-gray-500">No profiles match.</p>
+          <p className="mt-1 text-xs text-gray-500">{t('wf.stepEditor.noProfilesMatch')}</p>
         ) : (
-          <ul aria-label={`Profile results for step ${n}`} className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-gray-700 divide-y divide-gray-800">
+          <ul aria-label={t('wf.stepEditor.profileResultsAria', { n })} className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-gray-700 divide-y divide-gray-800">
             {results.map(r => (
               <li key={r.name}>
                 <button
                   type="button"
                   onClick={() => selectProfile(r.name)}
-                  aria-label={`Use profile ${r.name}`}
+                  aria-label={t('wf.stepEditor.useProfileAria', { name: r.name })}
                   className="block w-full px-2 py-1.5 text-left hover:bg-gray-800"
                 >
                   <span className="font-mono text-sm text-gray-100">{r.name}</span>
@@ -932,76 +957,78 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
 
       <div>
         <label className="block">
-          <span className="text-xs text-gray-400">Provider</span>
+          <span className="text-xs text-gray-400">{t('wf.stepEditor.provider')}</span>
           {providerOptions.length > 0 ? (
             <select
-              aria-label={`Provider for step ${n}`}
+              aria-label={t('wf.stepEditor.providerAria', { n })}
               aria-invalid={!!errors.provider}
               value={step.provider}
               onChange={e => pickProvider(e.target.value)}
               className={`mt-1 ${selectClass(!!errors.provider)}`}
             >
-              <option value="">Pick a provider</option>
+              <option value="">{t('wf.stepEditor.pickProvider')}</option>
               {providerOptions.map(p => (
-                <option key={p.name} value={p.name}>{p.installed ? p.name : `${p.name} (not installed)`}</option>
+                <option key={p.name} value={p.name}>{p.installed ? p.name : t('wf.stepEditor.providerNotInstalled', { name: p.name })}</option>
               ))}
             </select>
           ) : (
             <input
-              aria-label={`Provider for step ${n}`}
+              aria-label={t('wf.stepEditor.providerAria', { n })}
               aria-invalid={!!errors.provider}
               value={step.provider}
               onChange={e => pickProvider(e.target.value)}
-              placeholder="for example claude_code"
+              placeholder={t('wf.stepEditor.providerPlaceholder')}
               spellCheck={false}
               className={`mt-1 font-mono ${fieldClass(!!errors.provider)}`}
             />
           )}
         </label>
-        {LOOKUP_HINTS[lookup] && <p className="mt-0.5 text-xs text-gray-500">{LOOKUP_HINTS[lookup]}</p>}
+        {LOOKUP_HINT_KEYS[lookup] && <p className="mt-0.5 text-xs text-gray-500">{t(LOOKUP_HINT_KEYS[lookup]!)}</p>}
         <FieldError message={errors.provider} />
       </div>
 
       <div>
         <label className="block">
-          <span className="text-xs text-gray-400">Call type</span>
+          <span className="text-xs text-gray-400">{t('wf.stepEditor.callType')}</span>
           <select
-            aria-label={`Call type for step ${n}`}
+            aria-label={t('wf.stepEditor.callTypeAria', { n })}
             value={step.call}
             onChange={e => onChange({ call: e.target.value as StepCall })}
             className={`mt-1 ${selectClass(false)}`}
           >
-            {STEP_CALLS.map(c => <option key={c} value={c}>{CALL_LABELS[c]}</option>)}
+            {STEP_CALLS.map(c => {
+              const labelKey = CALL_LABEL_KEYS[c]
+              return <option key={c} value={c}>{labelKey ? t(labelKey) : c}</option>
+            })}
           </select>
         </label>
-        <p className="mt-0.5 text-xs text-gray-500">{CALL_HINTS[step.call]}</p>
+        <p className="mt-0.5 text-xs text-gray-500">{t(CALL_HINT_KEYS[step.call])}</p>
         {isReservedCall(step.call) && (
           <p className="mt-0.5 text-xs text-amber-300" data-testid={`step-${n}-reserved`}>
-            Not built yet. The step saves, validates and shows in the flow, but a run is refused until {step.call} is built.
+            {t('wf.stepEditor.reservedNote', { call: step.call })}
           </p>
         )}
       </div>
 
       <fieldset>
-        <legend className="text-xs text-gray-400">Params</legend>
+        <legend className="text-xs text-gray-400">{t('wf.stepEditor.paramsLegend')}</legend>
         <p className="text-[11px] text-gray-500">
-          Added to the end of the prompt. The profile's params come first, then the rows below in their order.
-          Params are journaled in plaintext, so do not enter secrets.
+          {t('wf.stepEditor.paramsHelp')}
         </p>
         {showDeclared && (
           <div
             role="group"
-            aria-label={`Params from the profile for step ${n}`}
+            aria-label={t('wf.stepEditor.profileParamsAria', { n })}
             className="mt-1.5 space-y-1.5 rounded-lg border border-gray-800 p-2"
           >
-            <p className="text-xs text-gray-300">Params from the profile</p>
-            {reading && <p className="text-[11px] text-gray-500">Reading the profile's params...</p>}
+            <p className="text-xs text-gray-300">{t('wf.stepEditor.profileParamsTitle')}</p>
+            {reading && <p className="text-[11px] text-gray-500">{t('wf.stepEditor.readingParams')}</p>}
             {!reading && declared.status === 'error' && (
-              <p className="text-[11px] text-amber-300">Couldn't load this profile, so its params can't be checked.</p>
+              <p className="text-[11px] text-amber-300">{t('wf.stepEditor.profileParamsError')}</p>
             )}
             {!reading && declared.status === 'ready' && declared.params.length === 0 && (
               <p className="text-[11px] text-gray-500">
-                This profile declares no params. Clone it above, or edit it in the Profiles tab, to add some.
+                {t('wf.stepEditor.profileParamsEmpty')}
               </p>
             )}
             {declared.status === 'ready' && declaredRows.length > 0 && (
@@ -1012,7 +1039,7 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
                     param={param}
                     value={declared.values[k] ?? ''}
                     error={errors[`declared.${k}`]}
-                    label={`Step ${n} param ${param.name}`}
+                    label={t('wf.stepEditor.profileParamAria', { n, name: param.name })}
                     descriptionId={`${uid}-declared-${k}`}
                     onChange={value => setDeclaredValue(param.name, value)}
                   />
@@ -1031,28 +1058,28 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
               <div key={j}>
                 <div className="flex items-center gap-1.5">
                   <input
-                    aria-label={`Step ${n} param ${j + 1} name`}
+                    aria-label={t('wf.stepEditor.paramNameAria', { n, j: j + 1 })}
                     aria-invalid={!!keyError}
                     value={p.key}
                     onChange={e => setParam(j, { key: e.target.value })}
-                    placeholder="name"
+                    placeholder={t('wf.stepEditor.paramNamePlaceholder')}
                     spellCheck={false}
                     className={`font-mono ${fieldClass(!!keyError, 'w-40 shrink-0')}`}
                   />
                   <input
-                    aria-label={`Step ${n} param ${j + 1} value`}
+                    aria-label={t('wf.stepEditor.paramValueAria', { n, j: j + 1 })}
                     aria-invalid={!!valueError}
                     aria-describedby={warning ? warningId : undefined}
                     value={p.value}
                     onChange={e => setParam(j, { value: e.target.value })}
-                    placeholder="value"
+                    placeholder={t('wf.stepEditor.paramValuePlaceholder')}
                     spellCheck={false}
                     className={fieldClass(!!valueError, 'min-w-0 flex-1')}
                   />
                   <button
                     type="button"
                     onClick={() => removeParam(j)}
-                    aria-label={`Remove step ${n} param ${j + 1}`}
+                    aria-label={t('wf.stepEditor.removeParamAria', { n, j: j + 1 })}
                     className="shrink-0 p-1 text-gray-500 hover:text-red-400"
                   >
                     <X size={14} aria-hidden="true" />
@@ -1071,20 +1098,20 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
             disabled={writtenParams(step).length >= MAX_PARAMS}
             className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200 disabled:opacity-50"
           >
-            <Plus size={13} aria-hidden="true" /> Add param
+            <Plus size={13} aria-hidden="true" /> {t('wf.stepEditor.addParam')}
           </button>
         </div>
       </fieldset>
 
       <label className="block">
-        <span className="text-xs text-gray-400">Prompt</span>
+        <span className="text-xs text-gray-400">{t('wf.stepEditor.prompt')}</span>
         <textarea
-          aria-label={`Prompt for step ${n}`}
+          aria-label={t('wf.stepEditor.promptAria', { n })}
           aria-invalid={!!errors.prompt}
           rows={4}
           value={step.prompt}
           onChange={e => onChange({ prompt: e.target.value })}
-          placeholder="What the agent should do. Use {{workflow.inputs.NAME}} to insert an input."
+          placeholder={t('wf.stepEditor.promptPlaceholder')}
           className={`mt-1 ${fieldClass(!!errors.prompt)}`}
         />
       </label>
@@ -1112,32 +1139,32 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
           className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200"
         >
           {showAdvanced ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
-          Advanced
+          {t('wf.stepEditor.advanced')}
         </button>
         {showAdvanced && (
           <div className="mt-1.5 grid grid-cols-2 gap-2">
             <label className="block">
-              <span className="text-xs text-gray-400">Retries</span>
+              <span className="text-xs text-gray-400">{t('wf.stepEditor.retries')}</span>
               <input
-                aria-label={`Retries for step ${n}`}
+                aria-label={t('wf.stepEditor.retriesAria', { n })}
                 aria-invalid={!!errors.retries}
                 inputMode="numeric"
                 value={step.retries}
                 onChange={e => onChange({ retries: e.target.value })}
-                placeholder="engine default"
+                placeholder={t('wf.stepEditor.engineDefault')}
                 className={`mt-1 ${fieldClass(!!errors.retries)}`}
               />
               <FieldError message={errors.retries} />
             </label>
             <label className="block">
-              <span className="text-xs text-gray-400">On failure</span>
+              <span className="text-xs text-gray-400">{t('wf.stepEditor.onFailure')}</span>
               <select
-                aria-label={`On failure for step ${n}`}
+                aria-label={t('wf.stepEditor.onFailureAria', { n })}
                 value={step.onFailure}
                 onChange={e => onChange({ onFailure: e.target.value as OnFailure })}
                 className={`mt-1 ${selectClass(false)}`}
               >
-                <option value="">engine default</option>
+                <option value="">{t('wf.stepEditor.engineDefault')}</option>
                 <option value="halt">halt</option>
                 <option value="continue">continue</option>
               </select>
@@ -1156,8 +1183,10 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
             showNotice({
               type: 'success',
               message: warnings.length
-                ? `Cloned to ${name}, with ${warnings.length} warning${warnings.length > 1 ? 's' : ''}`
-                : `Cloned to ${name}`,
+                ? warnings.length === 1
+                  ? t('wf.stepEditor.clonedWithWarnings.one', { name })
+                  : t('wf.stepEditor.clonedWithWarnings.other', { name, count: warnings.length })
+                : t('wf.stepEditor.cloned', { name }),
             })
             selectProfile(name)
           }}

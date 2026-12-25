@@ -5,6 +5,7 @@
 
 import { useEffect, useRef } from 'react'
 import { Play, Pause, SkipBack, SkipForward, ChevronFirst, ChevronLast } from 'lucide-react'
+import { useI18n } from '../../i18n'
 
 interface PlaybackTransportProps {
   eventCount: number
@@ -24,6 +25,7 @@ export function PlaybackTransport({
   onSetPlaying,
   intervalMs = 800,
 }: PlaybackTransportProps) {
+  const { t } = useI18n()
   const max = Math.max(0, eventCount - 1)
   const timerRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
 
@@ -48,14 +50,14 @@ export function PlaybackTransport({
     'p-2 rounded-lg text-gray-300 bg-gray-800 hover:bg-gray-700 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed'
 
   return (
-    <div className="flex items-center gap-2" role="group" aria-label="Playback transport">
+    <div className="flex items-center gap-2" role="group" aria-label={t('wf.playback.groupAria')}>
       <button
         type="button"
         className={btn}
         onClick={() => onSetIndex(0)}
         disabled={disabled || selectedIndex === 0}
-        aria-label="Jump to first event"
-        title="First event (Home)"
+        aria-label={t('wf.playback.firstAria')}
+        title={t('wf.playback.firstTitle')}
       >
         <ChevronFirst size={16} aria-hidden="true" />
       </button>
@@ -64,8 +66,8 @@ export function PlaybackTransport({
         className={btn}
         onClick={() => onSetIndex(Math.max(0, selectedIndex - 1))}
         disabled={disabled || selectedIndex === 0}
-        aria-label="Step back one event"
-        title="Step back"
+        aria-label={t('wf.playback.backAria')}
+        title={t('wf.playback.backTitle')}
       >
         <SkipBack size={16} aria-hidden="true" />
       </button>
@@ -74,9 +76,9 @@ export function PlaybackTransport({
         className={btn}
         onClick={() => onSetPlaying(!playing)}
         disabled={disabled}
-        aria-label={playing ? 'Pause playback' : 'Play events'}
+        aria-label={playing ? t('wf.playback.pauseAria') : t('wf.playback.playAria')}
         aria-pressed={playing}
-        title={playing ? 'Pause' : 'Play'}
+        title={playing ? t('wf.playback.pauseTitle') : t('wf.playback.playTitle')}
       >
         {playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
       </button>
@@ -85,8 +87,8 @@ export function PlaybackTransport({
         className={btn}
         onClick={() => onSetIndex(Math.min(max, selectedIndex + 1))}
         disabled={disabled || selectedIndex >= max}
-        aria-label="Step forward one event"
-        title="Step forward"
+        aria-label={t('wf.playback.forwardAria')}
+        title={t('wf.playback.forwardTitle')}
       >
         <SkipForward size={16} aria-hidden="true" />
       </button>
@@ -95,8 +97,8 @@ export function PlaybackTransport({
         className={btn}
         onClick={() => onSetIndex(max)}
         disabled={disabled || selectedIndex >= max}
-        aria-label="Jump to last event"
-        title="Last event (End)"
+        aria-label={t('wf.playback.lastAria')}
+        title={t('wf.playback.lastTitle')}
       >
         <ChevronLast size={16} aria-hidden="true" />
       </button>

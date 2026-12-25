@@ -6,6 +6,7 @@ import { WORKFLOW_RUN_PAGE_MAX, type RunSummaryRow, type WorkflowDefRow, type Wo
 import { eventTimeMs } from './runView'
 import { runSeconds } from './runPage'
 import { CONDITION_OP_LABELS, FORMAT_VERSION, readCondition } from './workflowYaml'
+import { t, type MessageKey } from '../../i18n'
 
 export { FORMAT_VERSION }
 
@@ -99,7 +100,7 @@ export function matchesLibrary(entry: LibraryEntry, query: string, filter: Libra
   if (filter === 'upgrade' && !needsUpgrade(entry.def)) return false
   const q = query.trim().toLowerCase()
   if (!q) return true
-  if (entry.def === null) return 'other runs'.includes(q)
+  if (entry.def === null) return 'other runs'.includes(q) || t('wf.library.otherRuns').toLowerCase().includes(q)
   return entry.name.toLowerCase().includes(q) || entry.def.description.toLowerCase().includes(q)
 }
 
@@ -128,20 +129,31 @@ export function formatAgo(ts: string | null | undefined, nowMs: number = Date.no
   if (ms == null) return ''
   const diff = Math.max(0, nowMs - ms)
   const min = Math.floor(diff / 60000)
-  if (min < 1) return 'just now'
-  if (min < 60) return `${min} min ago`
+  if (min < 1) return t('wf.library.ago.justNow')
+  if (min < 60) return t('wf.library.ago.min', { n: min })
   const at = new Date(ms)
   const now = new Date(nowMs)
-  if (at.toDateString() === now.toDateString()) return `${Math.floor(min / 60)} h ago`
+  if (at.toDateString() === now.toDateString()) return t('wf.library.ago.hour', { n: Math.floor(min / 60) })
   const yesterday = new Date(nowMs)
   yesterday.setDate(now.getDate() - 1)
-  if (at.toDateString() === yesterday.toDateString()) return 'Yesterday'
+  if (at.toDateString() === yesterday.toDateString()) return t('wf.library.ago.yesterday')
   return at.toLocaleDateString([], { month: 'short', day: 'numeric' })
+}
+
+const OP_KEYS: Record<keyof typeof CONDITION_OP_LABELS, MessageKey> = {
+  '==': 'wf.flow.op.eq',
+  '!=': 'wf.flow.op.ne',
+  '>': 'wf.flow.op.gt',
+  '>=': 'wf.flow.op.ge',
+  '<': 'wf.flow.op.lt',
+  '<=': 'wf.flow.op.le',
+  contains: 'wf.flow.op.contains',
+  '!contains': 'wf.flow.op.notContains',
 }
 
 /** A step's condition in plain words for its chip, such as "if aaa is not Failure". null without a readable `when`. */
 export function stepConditionLabel(step: Pick<WorkflowSpecStep, 'when'>): string | null {
   const condition = readCondition(step.when)
   if (!condition) return null
-  return `if ${condition.field} ${CONDITION_OP_LABELS[condition.op]} ${condition.value}`
+  return t('wf.flow.guardIf', { cond: `${condition.field} ${t(OP_KEYS[condition.op])} ${condition.value}` })
 }

@@ -19,7 +19,8 @@ import { MoreScreen, type MoreItem } from './components/mobile/MoreScreen'
 import { InboxScreen } from './components/mobile/InboxScreen'
 import { usePoller } from './hooks/usePoller'
 import { parseRoute, primaryFor, routeHash, type ShellKey, type TabKey } from './router'
-import { Bot, Home, Clock, Settings, Brain, Workflow, Puzzle, PanelsTopLeft, CheckCircle, XCircle, Info, Wifi, WifiOff, Package } from 'lucide-react'
+import { useI18n, type MessageKey } from './i18n'
+import { Bot, Home, Clock, Settings, Brain, Workflow, Puzzle, PanelsTopLeft, CheckCircle, XCircle, Info, Wifi, WifiOff, Package, Languages } from 'lucide-react'
 
 // Kept in step with <title> in web/index.html, which shows before the app loads.
 const APP_TITLE = 'CLI Agent Orchestrator'
@@ -36,29 +37,29 @@ const APP_TITLE = 'CLI Agent Orchestrator'
 // the insertion point — which is why Memory, then Workflows, then Plugins each
 // went last rather than into a "logical" slot. (Agent Plugins, not the
 // event-plugin system — see docs/agent-plugins.md.)
-const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
-  { key: 'home', label: 'Home', icon: <Home size={16} /> },
-  { key: 'profiles', label: 'Profiles', icon: <Package size={16} /> },
-  { key: 'agents', label: 'Agents', icon: <Bot size={16} /> },
-  { key: 'flows', label: 'Flows', icon: <Clock size={16} /> },
-  { key: 'settings', label: 'Settings', icon: <Settings size={16} /> },
-  { key: 'memory', label: 'Memory', icon: <Brain size={16} /> },
-  { key: 'workflows', label: 'Workflows', icon: <Workflow size={16} /> },
-  { key: 'plugins', label: 'Plugins', icon: <Puzzle size={16} /> },
+const TABS: { key: TabKey; labelKey: MessageKey; icon: React.ReactNode }[] = [
+  { key: 'home', labelKey: 'app.tab.home', icon: <Home size={16} /> },
+  { key: 'profiles', labelKey: 'app.tab.profiles', icon: <Package size={16} /> },
+  { key: 'agents', labelKey: 'app.tab.agents', icon: <Bot size={16} /> },
+  { key: 'flows', labelKey: 'app.tab.flows', icon: <Clock size={16} /> },
+  { key: 'settings', labelKey: 'app.tab.settings', icon: <Settings size={16} /> },
+  { key: 'memory', labelKey: 'app.tab.memory', icon: <Brain size={16} /> },
+  { key: 'workflows', labelKey: 'app.tab.workflows', icon: <Workflow size={16} /> },
+  { key: 'plugins', labelKey: 'app.tab.plugins', icon: <Puzzle size={16} /> },
   // Appended last so the Alt+N numbers of the existing tabs do not shift.
-  { key: 'workspace', label: 'Workspace', icon: <PanelsTopLeft size={16} /> },
+  { key: 'workspace', labelKey: 'app.tab.workspace', icon: <PanelsTopLeft size={16} /> },
 ]
 
-const SCREEN_TITLE: Record<ShellKey, string> = {
-  home: 'Agents', profiles: 'Profiles', agents: 'Sessions', flows: 'Flows', settings: 'Settings',
-  memory: 'Memory', workflows: 'Workflows', plugins: 'Plugins', workspace: 'Workspace',
-  inbox: 'Inbox', more: 'More', new: 'New agent',
+const SCREEN_TITLE_KEY: Record<ShellKey, MessageKey> = {
+  home: 'app.screen.home', profiles: 'app.screen.profiles', agents: 'app.screen.agents', flows: 'app.screen.flows', settings: 'app.screen.settings',
+  memory: 'app.screen.memory', workflows: 'app.screen.workflows', plugins: 'app.screen.plugins', workspace: 'app.screen.workspace',
+  inbox: 'app.screen.inbox', more: 'app.screen.more', new: 'app.screen.new',
 }
-const MORE_DESCRIPTION: Partial<Record<TabKey, string>> = {
-  profiles: 'Browse, install and author agent profiles', agents: 'Spawn agents and manage sessions',
-  flows: 'Scheduled flows', settings: 'Agent folders and server access', memory: 'Stored memories',
-  workflows: 'Workflows and their runs', plugins: 'Agent plugins',
-  workspace: 'Terminals side by side; best on a larger screen',
+const MORE_DESCRIPTION_KEY: Partial<Record<TabKey, MessageKey>> = {
+  profiles: 'app.more.profiles', agents: 'app.more.agents',
+  flows: 'app.more.flows', settings: 'app.more.settings', memory: 'app.more.memory',
+  workflows: 'app.more.workflows', plugins: 'app.more.plugins',
+  workspace: 'app.more.workspace',
 }
 
 // What a hash shows (see router.ts): a tab, and maybe one agent's screen on top
@@ -104,6 +105,7 @@ function Snackbar() {
 }
 
 export default function App() {
+  const { locale, toggleLocale, t } = useI18n()
   const [desktop, setDesktop] = useState(() => window.matchMedia?.('(min-width: 1024px)').matches ?? false)
   useEffect(() => {
     const media = window.matchMedia?.('(min-width: 1024px)')
@@ -175,9 +177,9 @@ export default function App() {
   const visibleTabs = TABS.filter(
     t => (t.key !== 'memory' || memoryEnabled) && (t.key !== 'plugins' || PLUGINS_TAB_ENABLED)
   )
-  const moreItems: MoreItem[] = visibleTabs.filter(t => t.key !== 'home').map(t => ({
-    key: t.key, label: t.key === 'agents' ? 'Sessions' : t.label,
-    description: MORE_DESCRIPTION[t.key], icon: t.icon,
+  const moreItems: MoreItem[] = visibleTabs.filter(tTab => tTab.key !== 'home').map(tTab => ({
+    key: tTab.key, label: tTab.key === 'agents' ? t('app.screen.agents') : t(tTab.labelKey),
+    description: MORE_DESCRIPTION_KEY[tTab.key] ? t(MORE_DESCRIPTION_KEY[tTab.key]!) : undefined, icon: tTab.icon,
   }))
   const desktopPhoneRoute = desktop && (tab === 'inbox' || tab === 'more')
   const stripTab = tab === 'new' ? 'agents' : desktopPhoneRoute ? 'home' : tab
@@ -281,7 +283,7 @@ export default function App() {
           <div className={`flex items-center gap-3 ${instanceLabel ? 'min-w-0 [&>svg]:shrink-0' : ''}`}>
             <CaoMark size={32} />
             <h1 className="text-lg font-bold text-white max-lg:hidden">{APP_TITLE}</h1>
-            <h1 className="lg:hidden min-w-0 truncate text-lg font-bold text-white" data-testid="screen-title">{agentId ? 'Agent' : SCREEN_TITLE[tab]}</h1>
+            <h1 className="lg:hidden min-w-0 truncate text-lg font-bold text-white" data-testid="screen-title">{agentId ? t('app.screen.agent') : t(SCREEN_TITLE_KEY[tab])}</h1>
             {instanceLabel && (
               <span
                 className="min-w-0 max-w-xs truncate rounded-md border border-amber-400/70 bg-amber-500/15 px-2.5 text-lg font-bold text-amber-300"
@@ -292,18 +294,29 @@ export default function App() {
               </span>
             )}
           </div>
-          <div className="flex items-center gap-4">
-            <span className="text-xs text-gray-500 max-sm:hidden">{sessions.length} session{sessions.length !== 1 ? 's' : ''}</span>
-            <div className="flex items-center gap-1.5" title={connected ? 'Connected' : 'Disconnected'}>
+          <div className="flex items-center gap-4 max-lg:gap-2 shrink-0">
+            <span className="text-xs text-gray-500 max-sm:hidden">{t(sessions.length === 1 ? 'app.sessionsCount.one' : 'app.sessionsCount.other', { count: sessions.length })}</span>
+            <div className="flex items-center gap-1.5" title={connected ? t('app.connected') : t('app.disconnected')}>
               {connected ? (
                 <Wifi size={14} className="text-emerald-400" />
               ) : (
                 <WifiOff size={14} className="text-red-400" />
               )}
               <span className={`text-xs ${connected ? 'text-emerald-400' : 'text-red-400'}`}>
-                {connected ? 'Live' : 'Offline'}
+                {connected ? t('app.live') : t('app.offline')}
               </span>
             </div>
+            <button
+              type="button"
+              onClick={toggleLocale}
+              data-testid="locale-toggle"
+              aria-label={locale === 'zh-CN' ? t('app.localeToggle.switchToEn') : t('app.localeToggle.switchToZh')}
+              title={locale === 'zh-CN' ? t('app.localeToggle.switchToEn') : t('app.localeToggle.switchToZh')}
+              className="flex items-center gap-1 px-2 py-1 rounded-md border border-gray-700/80 bg-gray-800/60 hover:bg-gray-700/80 text-xs text-gray-300 hover:text-white transition-colors shrink-0"
+            >
+              <Languages size={13} aria-hidden="true" />
+              <span>{locale === 'zh-CN' ? t('app.localeToggle.shortEn') : t('app.localeToggle.shortZh')}</span>
+            </button>
           </div>
         </div>
       </header>
@@ -312,26 +325,26 @@ export default function App() {
       <div className="border-b border-gray-800 max-lg:hidden">
         <div className="max-w-7xl mx-auto px-6">
           <nav className="flex gap-1 py-2" role="tablist">
-            {visibleTabs.map((t, i) => (
+            {visibleTabs.map((tItem, i) => (
               <button
-                key={t.key}
+                key={tItem.key}
                 role="tab"
-                aria-selected={stripTab === t.key}
-                aria-disabled={navLocked && stripTab !== t.key}
-                onClick={() => requestTabChange(t.key)}
+                aria-selected={stripTab === tItem.key}
+                aria-disabled={navLocked && stripTab !== tItem.key}
+                onClick={() => requestTabChange(tItem.key)}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
-                  stripTab === t.key
+                  stripTab === tItem.key
                     ? 'bg-linear-to-r from-emerald-600 to-emerald-500 text-white shadow-lg shadow-emerald-500/20'
                     : navLocked
                       ? 'text-gray-600 cursor-not-allowed'
                       : 'text-gray-400 hover:text-white hover:bg-gray-800/50'
                 }`}
-                title={navLocked && stripTab !== t.key ? 'Finish or cancel the in-flight save first' : `Alt+${i + 1}`}
+                title={navLocked && stripTab !== tItem.key ? t('app.navLockedTitle') : `Alt+${i + 1}`}
               >
-                {t.icon}
-                {t.label}
-                {t.key === 'agents' && sessions.length > 0 && (
-                  <span className={`px-1.5 py-0.5 text-xs rounded-full ${stripTab === t.key ? 'bg-white/20' : 'bg-gray-700'}`}>
+                {tItem.icon}
+                {t(tItem.labelKey)}
+                {tItem.key === 'agents' && sessions.length > 0 && (
+                  <span className={`px-1.5 py-0.5 text-xs rounded-full ${stripTab === tItem.key ? 'bg-white/20' : 'bg-gray-700'}`}>
                     {sessions.length}
                   </span>
                 )}
@@ -348,7 +361,7 @@ export default function App() {
         ? 'flex-1 min-h-0 w-full px-4 py-3 max-lg:px-2 max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))]'
         : 'max-w-7xl mx-auto px-6 py-6 max-lg:py-4 max-lg:pl-[max(0.75rem,env(safe-area-inset-left))] max-lg:pr-[max(0.75rem,env(safe-area-inset-right))] max-lg:pb-[calc(5rem+env(safe-area-inset-bottom))]'}>
         <ErrorBoundary>
-          <Suspense fallback={<div className="text-gray-500 text-sm py-12 text-center">Loading...</div>}>
+          <Suspense fallback={<div className="text-gray-500 text-sm py-12 text-center">{t('app.loading')}</div>}>
             {(tab === 'home' || desktopPhoneRoute) && <div hidden={Boolean(agentId)}><DashboardHome onNavigate={(t) => requestTabChange(t as TabKey)} onOpenAgent={openAgent} suspended={Boolean(agentId)} /></div>}
             {!agentId && <>
             {tab === 'profiles' && <ProfilesPanel />}

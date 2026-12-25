@@ -16,17 +16,19 @@ import { TerminalPool } from '../workspace/terminalPool'
 import { ATTENTION_LABEL, Attention, strongest, summaryStatus } from '../workspace/attention'
 import { EMPTY_LAYOUT, PaneCount } from '../workspace/layout'
 import { FONT_SIZES, WORKSPACE_POLL_MS, useWorkspace } from '../workspace/workspaceStore'
+import { getStatusLabel, useI18n, type MessageKey } from '../i18n'
 
 export function agentLabel(t: Pick<TerminalMeta, 'agent_profile' | 'provider'>): string {
   return t.agent_profile || t.provider
 }
 
 function StatusDot({ status, className = '' }: { status: string | null | undefined; className?: string }) {
+  const { locale } = useI18n()
   const config = (status && STATUS_CONFIG[status.toUpperCase()]) || UNKNOWN_CONFIG
   return (
     <span
       className={`inline-block w-2 h-2 rounded-full shrink-0 ${config.dotClass} ${config.pulse ? 'animate-pulse' : ''} ${className}`}
-      title={config.label}
+      title={getStatusLabel(status, locale)}
     />
   )
 }
@@ -36,17 +38,27 @@ const ATTENTION_STYLE: Record<Attention, string> = {
   error: 'bg-cao-danger/20 text-cao-danger',
   done: 'bg-cao-accent/20 text-cao-accent',
 }
-const ATTENTION_SHORT: Record<Attention, string> = { waiting: 'input', error: 'error', done: 'new' }
+const ATTENTION_SHORT_KEY: Record<Attention, MessageKey> = {
+  waiting: 'workspace.attentionShort.waiting',
+  error: 'workspace.attentionShort.error',
+  done: 'workspace.attentionShort.done',
+}
+const ATTENTION_LABEL_KEY: Record<Attention, MessageKey> = {
+  waiting: 'workspace.attention.waiting',
+  done: 'workspace.attention.done',
+  error: 'workspace.attention.error',
+}
 
 function AttentionBadge({ flag, count }: { flag: Attention; count?: number }) {
+  const { t } = useI18n()
   return (
     <span
       className={`inline-flex items-center gap-1 px-1.5 py-px rounded-full text-[10px] font-semibold ${ATTENTION_STYLE[flag]}`}
-      title={ATTENTION_LABEL[flag]}
+      title={t(ATTENTION_LABEL_KEY[flag]) || ATTENTION_LABEL[flag]}
       data-attention={flag}
     >
       {flag === 'waiting' ? <Bell size={10} /> : flag === 'error' ? <CircleAlert size={10} /> : null}
-      {count && count > 1 ? count : ATTENTION_SHORT[flag]}
+      {count && count > 1 ? count : t(ATTENTION_SHORT_KEY[flag])}
     </span>
   )
 }
@@ -82,6 +94,7 @@ function Pane({
   onFocus: () => void
   onClose: () => void
 }) {
+  const { t } = useI18n()
   const hostRef = useRef<HTMLDivElement>(null)
   const id = terminal?.id ?? null
 
@@ -119,14 +132,14 @@ function Pane({
             <StatusBadge status={status ?? null} />
           </div>
         ) : (
-          <span className="text-xs text-gray-500">Empty pane</span>
+          <span className="text-xs text-gray-500">{t('workspace.emptyPane')}</span>
         )}
         {canClose && (
           <button
             onClick={e => { e.stopPropagation(); onClose() }}
             className="p-0.5 text-gray-500 hover:text-white rounded-sm"
-            title="Close pane (the agent keeps running)"
-            aria-label={`Close pane ${index + 1}`}
+            title={t('workspace.closePaneTitle')}
+            aria-label={t('workspace.closePaneAria', { index: index + 1 })}
           >
             <X size={14} />
           </button>
@@ -136,7 +149,7 @@ function Pane({
         <div ref={hostRef} className="absolute inset-0" />
         {!terminal && (
           <div className="absolute inset-0 flex items-center justify-center text-xs text-gray-600 p-4 text-center">
-            Pick an agent tab to show it here. Shift+click a tab to open it in another pane.
+            {t('workspace.emptyPaneHint')}
           </div>
         )}
       </div>
@@ -158,6 +171,7 @@ function QuickSwitcher({ items, onPick, onClose }: {
   onPick: (item: SwitcherItem, split: boolean) => void
   onClose: () => void
 }) {
+  const { t } = useI18n()
   useModalPresence()
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
@@ -188,7 +202,7 @@ function QuickSwitcher({ items, onPick, onClose }: {
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 bg-black/50" onMouseDown={onClose}>
       <div
         role="dialog"
-        aria-label="Jump to agent"
+        aria-label={t('workspace.switcher.dialogAria')}
         className="w-full max-w-xl bg-gray-900 border border-gray-700 rounded-xl shadow-2xl overflow-hidden"
         onMouseDown={e => e.stopPropagation()}
       >
@@ -199,14 +213,14 @@ function QuickSwitcher({ items, onPick, onClose }: {
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Jump to an agent: session, profile, or id"
+            placeholder={t('workspace.switcher.placeholder')}
             className="flex-1 bg-transparent text-sm text-gray-200 focus:outline-hidden"
-            aria-label="Search agents"
+            aria-label={t('workspace.switcher.searchAria')}
           />
-          <span className="text-[10px] text-gray-600">Enter open · Shift+Enter split · Esc close</span>
+          <span className="text-[10px] text-gray-600">{t('workspace.switcher.hints')}</span>
         </div>
         <ul className="max-h-80 overflow-y-auto py-1" role="listbox">
-          {filtered.length === 0 && <li className="px-4 py-3 text-sm text-gray-500">No matching agents</li>}
+          {filtered.length === 0 && <li className="px-4 py-3 text-sm text-gray-500">{t('workspace.switcher.noMatch')}</li>}
           {filtered.map((item, i) => (
             <li
               key={item.terminal.id}
@@ -218,7 +232,7 @@ function QuickSwitcher({ items, onPick, onClose }: {
             >
               <StatusDot status={item.status} />
               <span className="text-gray-200">{agentLabel(item.terminal)}</span>
-              {item.terminal.ephemeral === true && <span className="text-[10px] text-amber-300">ephemeral</span>}
+              {item.terminal.ephemeral === true && <span className="text-[10px] text-amber-300">{t('dashboard.terminal.ephemeral')}</span>}
               <span className="text-xs font-mono text-gray-500">{item.terminal.id}</span>
               <span className="ml-auto text-xs text-gray-500 font-mono">{item.session}</span>
               {item.flag && <AttentionBadge flag={item.flag} />}
@@ -239,6 +253,7 @@ const PANE_GRID: Record<PaneCount, string> = {
 }
 
 export function WorkspacePanel() {
+  const { t } = useI18n()
   const sessions = useStore(s => s.sessions)
   const fetchSessions = useStore(s => s.fetchSessions)
   const ws = useWorkspace()
@@ -337,31 +352,31 @@ export function WorkspacePanel() {
   return (
     <div className="flex h-full min-h-0 gap-3">
       {/* Sessions sidebar */}
-      <aside className="w-64 shrink-0 flex flex-col min-h-0 bg-gray-900/60 border border-gray-800 rounded-lg" aria-label="Sessions">
+      <aside className="w-64 shrink-0 flex flex-col min-h-0 bg-gray-900/60 border border-gray-800 rounded-lg" aria-label={t('workspace.sessionsAria')}>
         <div className="px-3 pt-3 pb-2 border-b border-gray-800">
           <div className="flex items-center justify-between mb-2">
-            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Sessions ({sessions.length})</h3>
+            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wide">{t('workspace.sessionsHeader', { count: sessions.length })}</h3>
             <button
               onClick={() => setSwitcherOpen(true)}
               className="text-[10px] text-gray-500 hover:text-gray-200 border border-gray-700 rounded-sm px-1.5 py-0.5"
-              title="Jump to an agent (Alt+K, or Ctrl+K outside a terminal)"
+              title={t('workspace.jumpTitle')}
             >
-              Jump · Alt+K
+              {t('workspace.jumpButton')}
             </button>
           </div>
           {sessions.length > 5 && (
             <input
               value={filter}
               onChange={e => setFilter(e.target.value)}
-              placeholder="Filter sessions..."
-              aria-label="Filter sessions"
+              placeholder={t('workspace.filterSessions')}
+              aria-label={t('workspace.filterSessionsAria')}
               className="w-full bg-gray-950 border border-gray-700 text-gray-200 text-xs rounded-md px-2 py-1 focus:border-emerald-500 focus:outline-hidden"
             />
           )}
         </div>
         <ul className="flex-1 overflow-y-auto p-2 space-y-1">
           {sessions.length === 0 && (
-            <li className="text-xs text-gray-500 p-2">No sessions. Spawn an agent from the Agents tab.</li>
+            <li className="text-xs text-gray-500 p-2">{t('workspace.noSessionsSidebar')}</li>
           )}
           {visibleSessions.map(s => {
             const ts = ws.details[s.id]?.terminals ?? []
@@ -392,41 +407,41 @@ export function WorkspacePanel() {
         {!selected || !detail ? (
           <div className="flex-1 flex items-center justify-center text-sm text-gray-500 border border-gray-800 rounded-lg">
             {sessions.length === 0
-              ? 'No active sessions.'
-              : Object.keys(ws.details).length === 0 ? 'Loading agents…' : 'Select a session.'}
+              ? t('workspace.noActiveSessions')
+              : Object.keys(ws.details).length === 0 ? t('workspace.loadingAgents') : t('workspace.selectSession')}
           </div>
         ) : (
           <>
             <div className="flex items-end gap-2 border-b border-gray-800 shrink-0">
-              <div role="tablist" aria-label={`Agents in ${selected}`} className="flex gap-1 overflow-x-auto flex-1 min-w-0">
-                {terminals.map(t => {
-                  const flag = ws.attention[t.id]
-                  const shown = layout.panes.includes(t.id)
+              <div role="tablist" aria-label={t('workspace.agentsInAria', { session: selected })} className="flex gap-1 overflow-x-auto flex-1 min-w-0">
+                {terminals.map(term => {
+                  const flag = ws.attention[term.id]
+                  const shown = layout.panes.includes(term.id)
                   return (
                     <button
-                      key={t.id}
+                      key={term.id}
                       role="tab"
-                      aria-selected={focusedId === t.id}
-                      onClick={e => ws.open(selected, t.id, e.shiftKey ? 'split' : 'focused')}
-                      title={`${t.description ? `${t.description}\n` : ''}${t.id} · ${t.provider}\nClick: show in focused pane · Shift+click: open in another pane`}
+                      aria-selected={focusedId === term.id}
+                      onClick={e => ws.open(selected, term.id, e.shiftKey ? 'split' : 'focused')}
+                      title={`${term.description ? `${term.description}\n` : ''}${term.id} · ${term.provider}\n${t('workspace.tabHint')}`}
                       className={`flex items-center gap-2 px-3 py-1.5 text-xs rounded-t-md border-b-2 whitespace-nowrap ${
-                        focusedId === t.id
+                        focusedId === term.id
                           ? 'border-emerald-500 bg-gray-800/80 text-white'
                           : shown
                             ? 'border-emerald-800 text-gray-200 hover:bg-gray-800/50'
                             : 'border-transparent text-gray-400 hover:text-white hover:bg-gray-800/50'
                       }`}
                     >
-                      <StatusDot status={ws.statuses[t.id]} />
+                      <StatusDot status={ws.statuses[term.id]} />
                       <Bot size={12} className="shrink-0" />
-                      <span className={flag ? 'font-semibold text-white' : ''}>{agentLabel(t)}</span>
-                      {t.ephemeral === true && <span className="text-[10px] text-amber-300">ephemeral</span>}
+                      <span className={flag ? 'font-semibold text-white' : ''}>{agentLabel(term)}</span>
+                      {term.ephemeral === true && <span className="text-[10px] text-amber-300">{t('dashboard.terminal.ephemeral')}</span>}
                       {flag && <AttentionBadge flag={flag} />}
                     </button>
                   )
                 })}
               </div>
-              <div className="flex items-center gap-1 pb-1 shrink-0" role="group" aria-label="Pane layout">
+              <div className="flex items-center gap-1 pb-1 shrink-0" role="group" aria-label={t('workspace.paneLayoutAria')}>
                 {([1, 2, 4] as PaneCount[]).map(n => {
                   const Icon = n === 1 ? Square : n === 2 ? Columns2 : Grid2x2
                   return (
@@ -434,7 +449,7 @@ export function WorkspacePanel() {
                       key={n}
                       onClick={() => ws.setPaneCount(n)}
                       aria-pressed={layout.count === n}
-                      title={`${n} pane${n > 1 ? 's' : ''}`}
+                      title={t(n === 1 ? 'workspace.paneCount.one' : 'workspace.paneCount.other', { count: n })}
                       className={`p-1.5 rounded-sm ${layout.count === n ? 'bg-gray-700 text-white' : 'text-gray-500 hover:text-white'}`}
                     >
                       <Icon size={14} />
@@ -442,12 +457,12 @@ export function WorkspacePanel() {
                   )
                 })}
                 <span className="w-px h-4 bg-gray-700 mx-1" aria-hidden="true" />
-                <div role="group" aria-label="Terminal font size" className="flex items-center gap-1">
+                <div role="group" aria-label={t('workspace.fontSizeAria')} className="flex items-center gap-1">
                   <button
                     onClick={() => ws.stepFontSize(-1)}
                     disabled={ws.fontSize <= FONT_SIZES[0]}
-                    title={`Smaller terminal text (now ${ws.fontSize}px)`}
-                    aria-label="Smaller terminal text"
+                    title={t('workspace.smallerTextTitle', { size: ws.fontSize })}
+                    aria-label={t('workspace.smallerTextAria')}
                     className="w-6 h-6 flex items-center justify-center rounded-sm text-gray-400 hover:text-white disabled:opacity-30 disabled:hover:text-gray-400"
                   >
                     <span className="text-[11px] font-semibold leading-none">a</span>
@@ -455,8 +470,8 @@ export function WorkspacePanel() {
                   <button
                     onClick={() => ws.stepFontSize(1)}
                     disabled={ws.fontSize >= FONT_SIZES[FONT_SIZES.length - 1]}
-                    title={`Larger terminal text (now ${ws.fontSize}px)`}
-                    aria-label="Larger terminal text"
+                    title={t('workspace.largerTextTitle', { size: ws.fontSize })}
+                    aria-label={t('workspace.largerTextAria')}
                     className="w-6 h-6 flex items-center justify-center rounded-sm text-gray-400 hover:text-white disabled:opacity-30 disabled:hover:text-gray-400"
                   >
                     <span className="text-base font-semibold leading-none">A</span>

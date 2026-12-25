@@ -11,6 +11,7 @@ import { Trash2 } from 'lucide-react'
 import { api, type ApiError } from '../../api'
 import { useStore } from '../../store'
 import { ConfirmModal } from '../ConfirmModal'
+import { useI18n } from '../../i18n'
 
 interface DeleteRunButtonProps {
   runId: string
@@ -23,6 +24,7 @@ export interface DeleteRunDialogProps extends DeleteRunButtonProps {
 }
 
 export function DeleteRunDialog({ runId, workflowName, open, onClose }: DeleteRunDialogProps) {
+  const { t } = useI18n()
   const [loading, setLoading] = useState(false)
   const showNotice = useStore(s => s.showWorkflowNotice)
   const fetchWorkflowRuns = useStore(s => s.fetchWorkflowRuns)
@@ -32,13 +34,13 @@ export function DeleteRunDialog({ runId, workflowName, open, onClose }: DeleteRu
     setLoading(true)
     try {
       await api.deleteWorkflowRun(runId)
-      showNotice({ type: 'success', message: `Deleted run ${runId.slice(0, 8)}` })
+      showNotice({ type: 'success', message: t('wf.deleteRun.deleted', { id: runId.slice(0, 8) }) })
       clearSelectedRun()
       await fetchWorkflowRuns()
       onClose()
     } catch (e) {
       const err = e as ApiError
-      showNotice({ type: 'error', message: err?.detail || err?.message || 'Failed to delete run' })
+      showNotice({ type: 'error', message: err?.detail || err?.message || t('wf.deleteRun.failed') })
     } finally {
       setLoading(false)
     }
@@ -47,13 +49,13 @@ export function DeleteRunDialog({ runId, workflowName, open, onClose }: DeleteRu
   return (
     <ConfirmModal
       open={open}
-      title="Delete run"
-      message="This permanently deletes the run and all its retained diagnostic data. This cannot be undone."
+      title={t('wf.deleteRun.title')}
+      message={t('wf.deleteRun.message')}
       details={[
-        { label: 'Run', value: runId },
-        { label: 'Workflow', value: workflowName },
+        { label: t('wf.deleteRun.detailRun'), value: runId },
+        { label: t('wf.deleteRun.detailWorkflow'), value: workflowName },
       ]}
-      confirmLabel="Delete"
+      confirmLabel={t('wf.deleteRun.confirm')}
       variant="danger"
       loading={loading}
       onConfirm={handleConfirm}
@@ -63,17 +65,18 @@ export function DeleteRunDialog({ runId, workflowName, open, onClose }: DeleteRu
 }
 
 export function DeleteRunButton({ runId, workflowName }: DeleteRunButtonProps) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Delete this run"
+        aria-label={t('wf.deleteRun.aria')}
         className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-red-300 bg-red-950/40 hover:bg-red-900/50 rounded-lg transition-colors focus:outline-hidden focus:ring-2 focus:ring-red-500"
       >
         <Trash2 size={14} aria-hidden="true" />
-        Delete run
+        {t('wf.deleteRun.button')}
       </button>
       <DeleteRunDialog runId={runId} workflowName={workflowName} open={open} onClose={() => setOpen(false)} />
     </>

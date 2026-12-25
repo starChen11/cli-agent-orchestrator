@@ -8,6 +8,7 @@ import { useGeneration } from '../hooks/useGeneration'
 import { ProfileParamsEditor } from './ProfileParamsEditor'
 import { hasParamRowErrors, writeParamsBlock, type ParamRow } from './profileParams'
 import { AlertTriangle, ChevronDown, ChevronRight, Loader2, Package, X } from 'lucide-react'
+import { useI18n } from '../i18n'
 
 /** Debounce for the template live preview, matching the search box contract. */
 export const PREVIEW_DEBOUNCE_MS = 300
@@ -139,6 +140,7 @@ function SchemaField({
   suggestions?: string[]
   onChange: (name: string, value: unknown) => void
 }) {
+  const { t } = useI18n()
   const id = `field-${name}`
   // A red boundary marks the control the validation error points at. The
   // finding path is dotted with the frontmatter key first (e.g.
@@ -155,7 +157,7 @@ function SchemaField({
           ariaLabel={name}
           value={(value as string) ?? ''}
           onChange={v => onChange(name, v || undefined)}
-          options={[{ value: '', label: '(unset)' }, ...selectOptions]}
+          options={[{ value: '', label: t('profileCreate.unset') }, ...selectOptions]}
           invalid={hasError}
         />
       </div>
@@ -169,7 +171,7 @@ function SchemaField({
           ariaLabel={name}
           value={(value as string) ?? ''}
           onChange={v => onChange(name, v || undefined)}
-          options={[{ value: '', label: '(unset)' }, ...schema.enum.map(opt => ({ value: opt, label: opt }))]}
+          options={[{ value: '', label: t('profileCreate.unset') }, ...schema.enum.map(opt => ({ value: opt, label: opt }))]}
           invalid={hasError}
         />
       </div>
@@ -209,7 +211,7 @@ function SchemaField({
   if (schema.type === 'array') {
     return (
       <div>
-        <FieldLabel name={name} required={required} description={`${schema.description ?? ''} (comma-separated)`.trim()} />
+        <FieldLabel name={name} required={required} description={`${schema.description ?? ''} ${t('profileCreate.commaSeparated')}`.trim()} />
         <input
           id={id}
           aria-label={name}
@@ -228,7 +230,7 @@ function SchemaField({
     const err = jsonErrors[name]
     return (
       <div>
-        <FieldLabel name={name} required={required} description={`${schema.description ?? ''} (JSON)`.trim()} />
+        <FieldLabel name={name} required={required} description={`${schema.description ?? ''} ${t('profileCreate.jsonHint')}`.trim()} />
         <textarea
           id={id}
           aria-label={name}
@@ -280,6 +282,7 @@ interface ProfileCreateModalProps {
 }
 
 export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateModalProps) {
+  const { t } = useI18n()
   useModalPresence(open)
   const [mode, setMode] = useState<'template' | 'scratch'>('template')
 
@@ -381,7 +384,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
       .catch(() => { if (token.isCurrent()) setTemplates([]) })
     api.getProfileSchema()
       .then(s => { if (token.isCurrent()) { setProfileSchema(s); setSchemaError(null) } })
-      .catch(e => { if (token.isCurrent()) { setProfileSchema(null); setSchemaError(e?.detail || e?.message || 'Failed to load profile schema') } })
+      .catch(e => { if (token.isCurrent()) { setProfileSchema(null); setSchemaError(e?.detail || e?.message || t('profileCreate.schemaLoadFailed')) } })
     api.listProviders()
       .then(p => { if (token.isCurrent()) setProviders(p) })
       .catch(() => { if (token.isCurrent()) setProviders([]) })
@@ -429,7 +432,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
       })
       .catch(e => {
         if (!token.isCurrent()) return
-        setPreviewError(e?.detail || e?.message || 'Failed to load template schema')
+        setPreviewError(e?.detail || e?.message || t('profileCreate.templateSchemaLoadFailed'))
       })
   }, [template])
 
@@ -472,7 +475,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
           if (!token.isCurrent()) return
           // A config failing template validation is a normal mid-edit state.
           setPreview(null)
-          setPreviewError(e?.detail || e?.message || 'Preview failed')
+          setPreviewError(e?.detail || e?.message || t('profileCreate.previewFailed'))
         })
         .finally(() => {
           if (token.isCurrent()) setPreviewLoading(false)
@@ -531,10 +534,10 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
       try {
         const parsed = JSON.parse(draft)
         if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          errs[k] = 'Must be a JSON object'
+          errs[k] = t('profileCreate.mustBeJsonObject')
         }
       } catch (e: any) {
-        errs[k] = `Invalid JSON: ${e.message}`
+        errs[k] = t('profileCreate.invalidJson', { message: e.message })
       }
     }
     return errs
@@ -556,7 +559,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
   const providerOptions: SelectOption[] = providers.map(p => ({
     value: p.name,
     label: p.name,
-    sublabel: p.installed ? undefined : 'Not installed',
+    sublabel: p.installed ? undefined : t('agentPanel.notInstalled'),
   }))
   const fieldOverrides = (k: string) => ({
     selectOptions: k === 'provider' && providerOptions.length > 0 ? providerOptions : undefined,
@@ -628,14 +631,14 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
         const check = await api.validateProfile(content)
         setFindings(check.messages ?? [])
         if (!check.valid) {
-          setSaveError('Validation failed — fix the errors below before creating.')
+          setSaveError(t('profileCreate.validationBlocked'))
           return
         }
       } catch (ve: any) {
         const status = (ve as ApiError)?.status
         if (typeof status === 'number' && status < 500) {
           // 400 = the document is unparseable (not even frontmatter). Block.
-          setSaveError((ve as ApiError)?.detail || ve?.message || 'Validation failed')
+          setSaveError((ve as ApiError)?.detail || ve?.message || t('profileCreate.validationFailed'))
           return
         }
         // Transport failure or server error on the pre-save check: this gate
@@ -649,9 +652,9 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
     } catch (e: any) {
       const err = e as ApiError
       if (err.status === 409) {
-        setSaveError(err.detail || `A profile named '${profileName.trim()}' already exists.`)
+        setSaveError(err.detail || t('profileCreate.alreadyExists', { name: profileName.trim() }))
       } else {
-        setSaveError(err.detail || err.message || 'Failed to create profile')
+        setSaveError(err.detail || err.message || t('profileCreate.createFailed'))
         // Write-rejection errors carry the same {severity, message, path}
         // shape as validate findings (_profile_write_rejection), so feed them
         // through the same rendering: red field boundaries + bulleted list.
@@ -670,7 +673,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
     }`
 
   return (
-    <div className="fixed inset-0 z-60 flex items-center justify-center" role="dialog" aria-label="Create profile">
+    <div className="fixed inset-0 z-60 flex items-center justify-center" role="dialog" aria-label={t('profileCreate.dialogAria')}>
       {/* Backdrop close is gated on !saving: Cancel is already disabled
           during a save, and an overlay click mid-flight would unmount the
           modal while the request resolves — success snackbar with no modal,
@@ -682,23 +685,23 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
           <div className="w-9 h-9 rounded-xl bg-blue-900/50 flex items-center justify-center">
             <Package size={18} className="text-blue-400" />
           </div>
-          <h3 className="text-base font-semibold text-white flex-1">Create profile</h3>
+          <h3 className="text-base font-semibold text-white flex-1">{t('profileCreate.title')}</h3>
           {/* Tabs are disabled while a save is in flight: a validation/POST
               started in the old mode completing after a switch would
               repopulate old-mode errors and red boundaries on the newly
               selected form (round-4 review). */}
-          <div className="flex gap-1" role="tablist" aria-label="Create mode">
+          <div className="flex gap-1" role="tablist" aria-label={t('profileCreate.modeAria')}>
             <button role="tab" aria-selected={mode === 'template'} disabled={saving} className={`${tabClass(mode === 'template')} disabled:opacity-50`} onClick={() => setMode('template')}>
-              From template
+              {t('profileCreate.fromTemplate')}
             </button>
             <button role="tab" aria-selected={mode === 'scratch'} disabled={saving} className={`${tabClass(mode === 'scratch')} disabled:opacity-50`} onClick={() => setMode('scratch')}>
-              From scratch
+              {t('profileCreate.fromScratch')}
             </button>
           </div>
           {/* Gated like Cancel and the backdrop: closing mid-save leaves the
               modal rendering null, so a late 400's saveError is invisible and
               then wiped by the next open's reset (#692 review). */}
-          <button onClick={saving ? undefined : onClose} disabled={saving} aria-label="Close" className="p-1 text-gray-500 hover:text-white rounded-sm transition-colors disabled:opacity-50">
+          <button onClick={saving ? undefined : onClose} disabled={saving} aria-label={t('common.close')} className="p-1 text-gray-500 hover:text-white rounded-sm transition-colors disabled:opacity-50">
             <X size={16} />
           </button>
         </div>
@@ -707,10 +710,10 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {/* Profile name — shared by both modes; it is the storage name. */}
           <div>
-            <FieldLabel name="Profile name" required description="Used as the local-store filename; must match the frontmatter name." />
+            <FieldLabel name={t('profileCreate.nameLabel')} required description={t('profileCreate.nameDesc')} />
             <input
-              id="field-Profile name"
-              aria-label="Profile name"
+              id={`field-${t('profileCreate.nameLabel')}`}
+              aria-label={t('profileCreate.nameLabel')}
               type="text"
               value={profileName}
               onChange={e => { nameTouched.current = true; clearBlockedSave(); setProfileName(e.target.value) }}
@@ -722,19 +725,19 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
           {mode === 'template' && (
             <>
               <div>
-                <FieldLabel name="Template" required />
+                <FieldLabel name={t('profileCreate.templateLabel')} required />
                 <CustomSelect
-                  ariaLabel="Template"
+                  ariaLabel={t('profileCreate.templateLabel')}
                   value={template}
                   onChange={setTemplate}
-                  placeholder="Select a template…"
-                  options={templates.map(t => ({ value: t.name, label: t.name, sublabel: t.description }))}
+                  placeholder={t('profileCreate.selectTemplate')}
+                  options={templates.map(tpl => ({ value: tpl.name, label: tpl.name, sublabel: tpl.description }))}
                 />
               </div>
 
               {template && !templateSchema && !previewError && (
                 <div className="flex items-center gap-2 text-sm text-gray-500" data-testid="template-schema-loading">
-                  <Loader2 size={14} className="animate-spin" /> Loading template schema…
+                  <Loader2 size={14} className="animate-spin" /> {t('profileCreate.loadingTemplateSchema')}
                 </div>
               )}
 
@@ -758,7 +761,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
               {(templateSchema || previewError) && (
                 <div>
                   <div className="flex items-center gap-2 text-xs text-gray-500 uppercase tracking-wide mb-1.5">
-                    Live preview
+                    {t('profileCreate.livePreview')}
                     {previewLoading && <Loader2 size={12} className="animate-spin" data-testid="preview-spinner" />}
                   </div>
                   {previewError && (
@@ -790,7 +793,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
                   </div>
                 ) : (
                   <div className="flex items-center gap-2 text-sm text-gray-500" data-testid="profile-schema-loading">
-                    <Loader2 size={14} className="animate-spin" /> Loading profile schema…
+                    <Loader2 size={14} className="animate-spin" /> {t('profileCreate.loadingProfileSchema')}
                   </div>
                 )
               ) : (
@@ -817,15 +820,15 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
                   </div>
 
                   <div>
-                    <FieldLabel name="System prompt" description="Markdown body of the profile document." />
+                    <FieldLabel name={t('profileCreate.systemPrompt')} description={t('profileCreate.systemPromptDesc')} />
                     <textarea
-                      id="field-System prompt"
-                      aria-label="System prompt"
+                      id={`field-${t('profileCreate.systemPrompt')}`}
+                      aria-label={t('profileCreate.systemPrompt')}
                       rows={5}
                       value={systemPrompt}
                       onChange={e => setSystemPrompt(e.target.value)}
                       className={`${inputClass} font-mono text-xs`}
-                      placeholder="# You are…"
+                      placeholder={t('profileCreate.systemPromptPlaceholder')}
                     />
                   </div>
 
@@ -845,7 +848,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
                       className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-400 hover:text-white transition-colors"
                     >
                       {advancedOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                      Advanced properties ({advancedKeys.length})
+                      {t('profileCreate.advancedProperties', { count: advancedKeys.length })}
                     </button>
                     {advancedOpen && (
                       <div className="grid grid-cols-2 gap-4 p-3 pt-1">
@@ -887,7 +890,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
             disabled={saving}
             className="px-4 py-2 text-sm font-medium text-gray-300 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             onClick={handleCreate}
@@ -895,7 +898,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
             className="px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-all disabled:opacity-50 flex items-center gap-2"
           >
             {saving && <Loader2 size={14} className="animate-spin" />}
-            {saving ? 'Creating…' : 'Create profile'}
+            {saving ? t('profileCreate.creating') : t('profileCreate.createButton')}
           </button>
         </div>
       </div>

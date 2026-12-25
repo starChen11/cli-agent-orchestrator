@@ -17,6 +17,7 @@ import type { RunInspection, WorkflowEvent, WorkflowSpecStep } from '../../api'
 import { derivedStepState, type DerivedStepState } from './derivedStepState'
 import { stepCue, type StateCue } from './stateCues'
 import { isReservedCall, type StepCall } from './workflowYaml'
+import { t, useI18n, type MessageKey } from '../../i18n'
 
 export interface FlowStep {
   id: string
@@ -45,24 +46,24 @@ interface StateView {
 
 // Text for each step state the journal writes, plus the two the playback fold
 // derives (retried, cancelled). The cue supplies the icon, glyph and colour.
-const STATE_VIEWS: Record<string, { cue: DerivedStepState; text: string }> = {
-  pending: { cue: 'pending', text: 'Pending' },
-  running: { cue: 'running', text: 'Running' },
-  completed: { cue: 'completed', text: 'Completed' },
-  completed_unvalidated: { cue: 'completed', text: 'Completed, output not validated' },
-  failed: { cue: 'failed', text: 'Failed' },
-  skipped: { cue: 'skipped', text: 'Skipped' },
-  rerun_authorized: { cue: 'retried', text: 'Rerun authorized' },
-  replay_authorized: { cue: 'skipped', text: 'Replay authorized' },
-  retried: { cue: 'retried', text: 'Retried' },
-  cancelled: { cue: 'cancelled', text: 'Cancelled' },
+const STATE_VIEWS: Record<string, { cue: DerivedStepState; textKey: MessageKey }> = {
+  pending: { cue: 'pending', textKey: 'wf.state.pending.label' },
+  running: { cue: 'running', textKey: 'wf.state.running.label' },
+  completed: { cue: 'completed', textKey: 'wf.state.completed.label' },
+  completed_unvalidated: { cue: 'completed', textKey: 'wf.state.completed_unvalidated.text' },
+  failed: { cue: 'failed', textKey: 'wf.state.failed.label' },
+  skipped: { cue: 'skipped', textKey: 'wf.state.skipped.label' },
+  rerun_authorized: { cue: 'retried', textKey: 'wf.state.rerun_authorized.text' },
+  replay_authorized: { cue: 'skipped', textKey: 'wf.state.replay_authorized.text' },
+  retried: { cue: 'retried', textKey: 'wf.state.retried.label' },
+  cancelled: { cue: 'cancelled', textKey: 'wf.state.cancelled.label' },
 }
 
 /** How a step state reads in the flow. An unknown state shows as its raw text. */
 export function flowStateView(state: string | undefined): StateView {
   const key = (state || 'pending').toLowerCase()
   const view = STATE_VIEWS[key]
-  return view ? { cue: stepCue(view.cue), text: view.text } : { cue: stepCue('pending'), text: state as string }
+  return view ? { cue: stepCue(view.cue), text: t(view.textKey) } : { cue: stepCue('pending'), text: state as string }
 }
 
 /** The derived state a step state reads as, for its icon and colour. An unknown state reads as pending. */
@@ -79,22 +80,24 @@ const NODE_BORDER: Partial<Record<DerivedStepState, string>> = {
   cancelled: 'border-orange-700/70',
 }
 
-export function WorkflowFlow({ steps, states, label = 'Workflow flow' }: WorkflowFlowProps) {
+export function WorkflowFlow({ steps, states, label }: WorkflowFlowProps) {
+  const { t } = useI18n()
+  const resolvedLabel = label ?? t('wf.wflow.label')
   return (
-    <div role="group" aria-label={label} className="text-xs" data-testid="workflow-flow">
+    <div role="group" aria-label={resolvedLabel} className="text-xs" data-testid="workflow-flow">
       <div
         className="inline-flex items-center gap-2 rounded-lg border border-violet-700/60 bg-violet-950/30 px-3 py-2 text-violet-200"
         data-testid="flow-orchestrator"
       >
         <Cpu size={14} aria-hidden="true" />
-        <span className="font-medium">Orchestrator (CAO engine)</span>
+        <span className="font-medium">{t('wf.wflow.orchestrator')}</span>
       </div>
       {steps.length === 0 ? (
-        <p className="mt-2 text-gray-500">No steps yet.</p>
+        <p className="mt-2 text-gray-500">{t('wf.wflow.noSteps')}</p>
       ) : (
         <>
           <span aria-hidden="true" className="ml-4 block h-2 border-l-2 border-gray-600" />
-          <ol aria-label="Steps called by the orchestrator">
+          <ol aria-label={t('wf.wflow.listAria')}>
             {steps.map((step, i) => (
               <FlowRow
                 key={`${i}:${step.id}`}
@@ -121,6 +124,7 @@ interface FlowRowProps {
 }
 
 function FlowRow({ step, number, last, state, stateKey }: FlowRowProps) {
+  const { t } = useI18n()
   const reserved = isReservedCall(step.call)
   const conditional = !!step.condition
   const edgeColor = reserved ? 'border-amber-500/80' : conditional ? 'border-emerald-500/70' : 'border-gray-500'
@@ -143,7 +147,7 @@ function FlowRow({ step, number, last, state, stateKey }: FlowRowProps) {
         data-reserved={reserved ? 'true' : 'false'}
       >
         <span className="self-end whitespace-nowrap pb-0.5 pl-3 text-[11px] text-gray-300">
-          <span className="sr-only">Orchestrator to step </span>
+          <span className="sr-only">{t('wf.wflow.edgeSr')}</span>
           <span>{step.call ? `${number} · ${step.call}` : `${number}`}</span>
         </span>
         <div className="flex items-center">
@@ -155,7 +159,7 @@ function FlowRow({ step, number, last, state, stateKey }: FlowRowProps) {
           <ChevronRight size={14} aria-hidden="true" className={`-ml-1.5 shrink-0 ${reserved ? 'text-amber-500/80' : conditional ? 'text-emerald-500/80' : 'text-gray-500'}`} />
         </div>
         {reserved ? (
-          <span className="self-start whitespace-nowrap pl-3 pt-0.5 text-[11px] text-amber-300">not built yet</span>
+          <span className="self-start whitespace-nowrap pl-3 pt-0.5 text-[11px] text-amber-300">{t('wf.wflow.notBuiltYet')}</span>
         ) : conditional ? (
           <span
             className="line-clamp-2 self-start break-words pl-3 pr-3 pt-0.5 font-mono text-[10.5px] leading-snug text-emerald-300"
@@ -170,7 +174,7 @@ function FlowRow({ step, number, last, state, stateKey }: FlowRowProps) {
       </div>
       <div className={`my-1.5 min-w-0 flex-1 rounded-lg border ${border} bg-gray-900/60 px-3 py-2`}>
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate font-mono text-gray-100" title={step.id}>{step.id || '(no id)'}</span>
+          <span className="truncate font-mono text-gray-100" title={step.id}>{step.id || t('wf.wflow.noId')}</span>
           {state && (
             <span className={`ml-auto inline-flex shrink-0 items-center gap-1 ${state.cue.color}`} data-testid={`flow-state-${number}`}>
               <state.cue.Icon size={12} aria-hidden="true" />
@@ -181,8 +185,8 @@ function FlowRow({ step, number, last, state, stateKey }: FlowRowProps) {
         </div>
         {(step.agent || step.provider) && (
           <p className="mt-0.5 truncate text-gray-500" title={[step.agent, step.provider].filter(Boolean).join(' on ')}>
-            {step.agent || 'no agent'}
-            {step.provider ? ` on ${step.provider}` : ''}
+            {step.agent || t('wf.wflow.noAgent')}
+            {step.provider ? t('wf.wflow.onProvider', { provider: step.provider }) : ''}
           </p>
         )}
         {step.next && (

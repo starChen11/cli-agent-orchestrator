@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useLayoutEffect, useId } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, Check } from 'lucide-react'
+import { useI18n } from '../i18n'
 
 export interface SelectOption {
   value: string
@@ -28,7 +29,11 @@ interface CustomSelectProps {
 /** Menu height cap; also used to decide when to flip the menu upward. */
 const MENU_MAX_H = 256
 
-export function CustomSelect({ value, onChange, options, placeholder = 'Select...', className = '', ariaLabel, invalid = false, searchable = false, searchPlaceholder = 'Search options...', noResultsMessage = 'No options match' }: CustomSelectProps) {
+export function CustomSelect({ value, onChange, options, placeholder, className = '', ariaLabel, invalid = false, searchable = false, searchPlaceholder, noResultsMessage }: CustomSelectProps) {
+  const { t } = useI18n()
+  const resolvedPlaceholder = placeholder ?? t('customSelect.placeholder')
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t('customSelect.searchPlaceholder')
+  const resolvedNoResultsMessage = noResultsMessage ?? t('customSelect.noResults')
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState<string | null>(null)
@@ -171,7 +176,7 @@ export function CustomSelect({ value, onChange, options, placeholder = 'Select..
         }`}
       >
         <span className={selected ? 'text-gray-200' : 'text-gray-500'}>
-          {selected ? selected.label : placeholder}
+          {selected ? selected.label : resolvedPlaceholder}
         </span>
         <ChevronDown size={14} className={`text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
@@ -209,7 +214,7 @@ export function CustomSelect({ value, onChange, options, placeholder = 'Select..
                 const target = e.relatedTarget as Node | null
                 if (!ref.current?.contains(target) && !menuRef.current?.contains(target)) setOpen(false)
               }}
-              placeholder={searchPlaceholder}
+              placeholder={resolvedSearchPlaceholder}
               className="w-full bg-gray-900 text-gray-200 text-sm px-3 py-2 border-b border-gray-700 focus:outline-hidden"
             />
           )}
@@ -259,10 +264,10 @@ export function CustomSelect({ value, onChange, options, placeholder = 'Select..
           ))}
           </div>
           {searchable && visible.length === 0 && options.length > 0 && (
-            <div role="status" className="px-3 py-4 text-sm text-gray-500 text-center">{noResultsMessage}</div>
+            <div role="status" className="px-3 py-4 text-sm text-gray-500 text-center">{resolvedNoResultsMessage}</div>
           )}
           {options.length === 0 && (
-            <div className="px-3 py-4 text-sm text-gray-500 text-center">No options available</div>
+            <div className="px-3 py-4 text-sm text-gray-500 text-center">{t('customSelect.noOptions')}</div>
           )}
         </div>,
         document.body,

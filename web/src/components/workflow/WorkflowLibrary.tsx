@@ -15,6 +15,7 @@ import { runCue } from './stateCues'
 import { PlanApprovalForm } from './PlanApprovalForm'
 import { UpgradeAllDialog, type UpgradeTarget } from './UpgradeAllDialog'
 import { describeUpgradeError, isStaleUpgrade } from './UpgradeDialog'
+import { useI18n } from '../../i18n'
 
 /** An Upgrade all write refused because the file changed after its preview. */
 export const UPGRADE_ALL_STALE_MESSAGE = 'changed on disk after it was read, so it was not written. Run Upgrade all again.'
@@ -48,12 +49,17 @@ interface WorkflowLibraryProps {
 }
 
 function EntryMeta({ entry }: { entry: LibraryEntry }) {
+  const { t } = useI18n()
   if (entry.def === null) {
     const n = entry.runs.length
-    return <>{n}{entry.partial ? '+' : ''} run{n === 1 && !entry.partial ? '' : 's'} of deleted or path workflows</>
+    if (entry.partial) return <>{t('wf.library.otherRunsMetaPartial', { count: n })}</>
+    return <>{t(n === 1 ? 'wf.library.otherRunsMeta.one' : 'wf.library.otherRunsMeta.other', { count: n })}</>
   }
   const steps = entry.def.step_count
-  return <>{steps != null ? `${steps} step${steps === 1 ? '' : 's'} · ` : ''}{entry.kind}</>
+  const prefix = steps != null
+    ? t(steps === 1 ? 'wf.library.stepsPrefix.one' : 'wf.library.stepsPrefix.other', { count: steps })
+    : ''
+  return <>{prefix}{entry.kind}</>
 }
 
 /** What one workflow's upgrade did, for the result list Upgrade all shows. */
@@ -69,19 +75,21 @@ interface UpgradeOutcome {
 }
 
 function OutcomeText({ outcome }: { outcome: UpgradeOutcome }) {
+  const { t } = useI18n()
   if (!outcome.ok) return <>{outcome.reason}</>
-  if (outcome.wrote === false) return <>already current</>
+  if (outcome.wrote === false) return <>{t('wf.library.outcomeCurrent')}</>
   return (
     <>
-      upgraded
+      {t('wf.library.outcomeUpgraded')}
       {outcome.removed && outcome.removed.length > 0 && (
-        <span className="text-gray-400">, removed <span className="font-mono">{outcome.removed.join(', ')}</span></span>
+        <span className="text-gray-400">{t('wf.library.outcomeRemoved')}<span className="font-mono">{outcome.removed.join(', ')}</span></span>
       )}
     </>
   )
 }
 
 export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect, onNew, onUpgraded }: WorkflowLibraryProps) {
+  const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<LibraryFilter>('all')
   const entries = useMemo(() => libraryEntries(defs, runs), [defs, runs])
@@ -96,11 +104,11 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
     upgrade: old.length,
   }
   const chips: { key: LibraryFilter; label: string }[] = [
-    { key: 'all', label: `All ${counts.all}` },
-    { key: 'failed', label: `Last run failed ${counts.failed}` },
+    { key: 'all', label: t('wf.library.filterAll', { count: counts.all }) },
+    { key: 'failed', label: t('wf.library.filterFailed', { count: counts.failed }) },
     { key: 'yaml', label: 'YAML' },
     { key: 'python', label: 'Python' },
-    ...(counts.upgrade > 0 ? [{ key: 'upgrade' as LibraryFilter, label: `Needs upgrade ${counts.upgrade}` }] : []),
+    ...(counts.upgrade > 0 ? [{ key: 'upgrade' as LibraryFilter, label: t('wf.library.filterUpgrade', { count: counts.upgrade }) }] : []),
   ]
 
   // Upgrade all: every listed workflow in an older format, with the same two
@@ -137,7 +145,7 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
         const err = e as ApiError
         // A stale file's 409 text carries two full hashes; say what happened instead.
         // Any other 409 keeps the server's reason, since running again cannot fix it.
-        const reason = isStaleUpgrade(err) ? UPGRADE_ALL_STALE_MESSAGE : describeUpgradeError(err, name)
+        const reason = isStaleUpgrade(err) ? t('wf.upgradeAll.stale') : describeUpgradeError(err, name)
         done.push({ name, ok: false, reason })
       }
     }
@@ -148,7 +156,7 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
 
   return (
     <aside
-      aria-label="Workflow library"
+      aria-label={t('wf.library.aria')}
       className="flex min-w-0 flex-col gap-3 rounded-xl border border-gray-800 bg-gray-900/40 p-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-11rem)] lg:self-start"
     >
       <button
@@ -156,7 +164,7 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
         onClick={onNew}
         className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-600"
       >
-        <Plus size={15} aria-hidden="true" /> New workflow
+        <Plus size={15} aria-hidden="true" /> {t('wf.library.newWorkflow')}
       </button>
 
       {counts.upgrade > 0 && (
@@ -168,11 +176,12 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-amber-700/60 bg-amber-950/30 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-900/40 disabled:opacity-60"
           >
             {upgrading ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ArrowUpCircle size={14} aria-hidden="true" />}
-            {upgrading ? 'Upgrading…' : `Upgrade all ${counts.upgrade}`}
+            {upgrading ? t('wf.library.upgrading') : t('wf.library.upgradeAll', { count: counts.upgrade })}
           </button>
           <p className="mt-1 text-[11px] text-gray-500">
-            {counts.upgrade === 1 ? 'One workflow uses' : `${counts.upgrade} workflows use`} an older format and cannot run until upgraded.
-            You see what each upgrade drops before anything is written.
+            {counts.upgrade === 1
+              ? t('wf.library.upgradeHint.one')
+              : t('wf.library.upgradeHint.other', { count: counts.upgrade })}
           </p>
         </div>
       )}
@@ -181,7 +190,7 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
       )}
 
       {outcomes && (
-        <ul role="status" aria-label="Upgrade results" data-testid="library-upgrade-results" className="space-y-1 text-[11px]">
+        <ul role="status" aria-label={t('wf.library.upgradeResultsAria')} data-testid="library-upgrade-results" className="space-y-1 text-[11px]">
           {outcomes.map(o => (
             <li key={o.name} className={`break-words ${o.ok ? 'text-emerald-300' : 'text-red-300'}`}>
               <span className="font-mono">{o.name}</span>: <OutcomeText outcome={o} />
@@ -194,20 +203,20 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
         <Search size={14} aria-hidden="true" className="shrink-0 text-gray-500" />
         <input
           type="search"
-          aria-label="Search workflows"
+          aria-label={t('wf.library.searchAria')}
           value={query}
           onChange={e => setQuery(e.target.value)}
-          placeholder="Search workflows"
+          placeholder={t('wf.library.searchPlaceholder')}
           className="min-w-0 flex-1 bg-transparent text-sm text-gray-200 placeholder:text-gray-600 focus:outline-hidden"
         />
         {query && (
-          <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="text-gray-500 hover:text-gray-300">
+          <button type="button" onClick={() => setQuery('')} aria-label={t('wf.library.clearSearchAria')} className="text-gray-500 hover:text-gray-300">
             <X size={14} aria-hidden="true" />
           </button>
         )}
       </label>
 
-      <div role="group" aria-label="Filter workflows" className="flex flex-wrap gap-1.5">
+      <div role="group" aria-label={t('wf.library.filterAria')} className="flex flex-wrap gap-1.5">
         {chips.map(chip => (
           <button
             key={chip.key}
@@ -227,21 +236,21 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {loading && entries.length === 0 ? (
-          <p role="status" className="px-1 py-4 text-sm text-gray-500">Loading workflows…</p>
+          <p role="status" className="px-1 py-4 text-sm text-gray-500">{t('wf.library.loading')}</p>
         ) : error && entries.length === 0 ? (
           <p role="alert" className="px-1 py-4 text-sm text-red-400">{error}</p>
         ) : entries.length === 0 ? (
           <p className="px-1 py-4 text-sm text-gray-500" data-testid="library-empty">
-            No stored workflows yet. Create one with New workflow, or author one with the workflow agent.
+            {t('wf.library.empty')}
           </p>
         ) : shown.length === 0 ? (
-          <p className="px-1 py-4 text-sm text-gray-500" data-testid="library-no-match">No workflow matches.</p>
+          <p className="px-1 py-4 text-sm text-gray-500" data-testid="library-no-match">{t('wf.library.noMatch')}</p>
         ) : (
-          <ul aria-label="Workflows" className="space-y-1">
+          <ul aria-label={t('wf.library.listAria')} className="space-y-1">
             {shown.map(entry => {
               const last = entry.lastRun
               const active = entry.name === selected
-              const label = entry.def === null ? 'Other runs' : entry.name
+              const label = entry.def === null ? t('wf.library.otherRuns') : entry.name
               return (
                 <li key={entry.name}>
                   <button
@@ -263,10 +272,10 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
                       {needsUpgrade(entry.def) && (
                         <span
                           data-testid={`library-upgrade-badge-${entry.name}`}
-                          title={`This workflow is written in YAML format ${entry.def?.format_version}. Upgrade it to run it.`}
+                          title={t('wf.library.needsUpgradeTitle', { version: entry.def?.format_version ?? '' })}
                           className="mt-0.5 inline-block rounded-full border border-amber-700/60 bg-amber-950/40 px-1.5 text-[10px] text-amber-200"
                         >
-                          Needs upgrade
+                          {t('wf.library.needsUpgrade')}
                         </span>
                       )}
                     </span>
@@ -277,7 +286,7 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
                           <span className={`block ${runCue(last.state).color}`}>{runCue(last.state).label}</span>
                         </>
                       ) : (
-                        <span className="text-gray-600">{entry.partial ? 'No recent runs' : 'Never run'}</span>
+                        <span className="text-gray-600">{entry.partial ? t('wf.library.noRecentRuns') : t('wf.library.neverRun')}</span>
                       )}
                     </span>
                   </button>

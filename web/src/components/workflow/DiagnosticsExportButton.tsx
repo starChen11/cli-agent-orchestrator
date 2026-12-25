@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { Download, Loader2 } from 'lucide-react'
 import { api, type ApiError } from '../../api'
 import { useStore } from '../../store'
+import { useI18n } from '../../i18n'
 
 interface DiagnosticsExportButtonProps {
   runId: string
@@ -18,6 +19,7 @@ interface DiagnosticsExportButtonProps {
 
 /** Export a run's diagnostics bundle: `exporting` is true while the read is in flight. */
 export function useDiagnosticsExport(runId: string): { exporting: boolean; exportDiagnostics: () => Promise<void> } {
+  const { t } = useI18n()
   const [exporting, setExporting] = useState(false)
   const showNotice = useStore(s => s.showWorkflowNotice)
 
@@ -39,10 +41,10 @@ export function useDiagnosticsExport(runId: string): { exporting: boolean; expor
         a.remove()
         URL.revokeObjectURL(url)
       }
-      showNotice({ type: 'success', message: 'Diagnostics exported' })
+      showNotice({ type: 'success', message: t('wf.diagnostics.exported') })
     } catch (e) {
       const err = e as ApiError
-      showNotice({ type: 'error', message: err?.detail || err?.message || 'Export failed' })
+      showNotice({ type: 'error', message: err?.detail || err?.message || t('wf.diagnostics.failed') })
     } finally {
       setExporting(false)
     }
@@ -52,6 +54,7 @@ export function useDiagnosticsExport(runId: string): { exporting: boolean; expor
 }
 
 export function DiagnosticsExportButton({ runId }: DiagnosticsExportButtonProps) {
+  const { t } = useI18n()
   const { exporting, exportDiagnostics } = useDiagnosticsExport(runId)
 
   return (
@@ -59,7 +62,7 @@ export function DiagnosticsExportButton({ runId }: DiagnosticsExportButtonProps)
       type="button"
       onClick={exportDiagnostics}
       disabled={exporting}
-      aria-label="Export diagnostics bundle"
+      aria-label={t('wf.diagnostics.aria')}
       className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-200 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors focus:outline-hidden focus:ring-2 focus:ring-emerald-500 disabled:opacity-60"
     >
       {exporting ? (
@@ -67,7 +70,7 @@ export function DiagnosticsExportButton({ runId }: DiagnosticsExportButtonProps)
       ) : (
         <Download size={14} aria-hidden="true" />
       )}
-      Export diagnostics
+      {t('wf.diagnostics.button')}
     </button>
   )
 }

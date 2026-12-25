@@ -8,19 +8,21 @@ import { useState } from 'react'
 import { GitCompare, Loader2, Plus, Minus, Equal } from 'lucide-react'
 import { api, type RunComparison as RunComparisonData, type RunSummaryRow, type ApiError } from '../../api'
 import { CustomSelect } from '../CustomSelect'
+import { useI18n, type MessageKey } from '../../i18n'
 
 interface RunComparisonProps {
   runId: string
   otherRuns: RunSummaryRow[]
 }
 
-const STATUS_CUE: Record<string, { label: string; Icon: typeof Plus; color: string; glyph: string; sr: string }> = {
-  aligned: { label: 'Aligned', Icon: Equal, color: 'text-gray-400', glyph: '=', sr: 'aligned in both runs' },
-  added: { label: 'Added', Icon: Plus, color: 'text-emerald-400', glyph: '+', sr: 'added: present only in the compare run' },
-  removed: { label: 'Removed', Icon: Minus, color: 'text-red-400', glyph: '−', sr: 'removed: present only in the baseline run' },
+const STATUS_CUE: Record<string, { labelKey: MessageKey; Icon: typeof Plus; color: string; glyph: string; srKey: MessageKey }> = {
+  aligned: { labelKey: 'wf.compare.aligned', Icon: Equal, color: 'text-gray-400', glyph: '=', srKey: 'wf.compare.alignedSr' },
+  added: { labelKey: 'wf.compare.added', Icon: Plus, color: 'text-emerald-400', glyph: '+', srKey: 'wf.compare.addedSr' },
+  removed: { labelKey: 'wf.compare.removed', Icon: Minus, color: 'text-red-400', glyph: '−', srKey: 'wf.compare.removedSr' },
 }
 
 export function RunComparison({ runId, otherRuns }: RunComparisonProps) {
+  const { t } = useI18n()
   const [against, setAgainst] = useState('')
   const [data, setData] = useState<RunComparisonData | null>(null)
   const [loading, setLoading] = useState(false)
@@ -43,7 +45,7 @@ export function RunComparison({ runId, otherRuns }: RunComparisonProps) {
       setData(result)
     } catch (e) {
       const err = e as ApiError
-      setError(err?.detail || err?.message || 'Comparison failed')
+      setError(err?.detail || err?.message || t('wf.compare.failed'))
       setData(null)
     } finally {
       setLoading(false)
@@ -51,16 +53,16 @@ export function RunComparison({ runId, otherRuns }: RunComparisonProps) {
   }
 
   return (
-    <section aria-label="Run comparison" className="space-y-3">
+    <section aria-label={t('wf.compare.aria')} className="space-y-3">
       <div className="flex items-center gap-2">
         <GitCompare size={16} className="text-gray-400 shrink-0" aria-hidden="true" />
-        <span className="text-sm text-gray-300">Compare against</span>
+        <span className="text-sm text-gray-300">{t('wf.compare.against')}</span>
         <div className="min-w-[16rem]">
           <CustomSelect
             value={against}
             onChange={runCompare}
             options={options}
-            placeholder={options.length ? 'Select a run…' : 'No other runs'}
+            placeholder={options.length ? t('wf.compare.selectRun') : t('wf.compare.noOtherRuns')}
           />
         </div>
       </div>
@@ -68,7 +70,7 @@ export function RunComparison({ runId, otherRuns }: RunComparisonProps) {
       {loading && (
         <div className="flex items-center gap-2 text-xs text-gray-500" role="status">
           <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-          Comparing…
+          {t('wf.compare.comparing')}
         </div>
       )}
       {error && !loading && (
@@ -78,13 +80,13 @@ export function RunComparison({ runId, otherRuns }: RunComparisonProps) {
       )}
 
       {data && !loading && (
-        <table className="w-full text-xs" aria-label="Aligned step comparison">
+        <table className="w-full text-xs" aria-label={t('wf.compare.tableAria')}>
           <thead>
             <tr className="text-gray-500 text-left">
-              <th className="py-1 font-medium">Step</th>
-              <th className="py-1 font-medium">Status</th>
-              <th className="py-1 font-medium">Baseline</th>
-              <th className="py-1 font-medium">Compare</th>
+              <th className="py-1 font-medium">{t('wf.compare.colStep')}</th>
+              <th className="py-1 font-medium">{t('wf.compare.colStatus')}</th>
+              <th className="py-1 font-medium">{t('wf.compare.colBaseline')}</th>
+              <th className="py-1 font-medium">{t('wf.compare.colCompare')}</th>
             </tr>
           </thead>
           <tbody>
@@ -97,15 +99,15 @@ export function RunComparison({ runId, otherRuns }: RunComparisonProps) {
                     <span className={`inline-flex items-center gap-1 ${cue.color}`}>
                       <cue.Icon size={13} aria-hidden="true" />
                       <span aria-hidden="true">{cue.glyph}</span>
-                      <span>{cue.label}</span>
-                      <span className="sr-only">{cue.sr}</span>
+                      <span>{t(cue.labelKey)}</span>
+                      <span className="sr-only">{t(cue.srKey)}</span>
                     </span>
                   </td>
                   <td className="py-1.5 text-gray-400">
-                    {step.a ? `${step.a.state} · ${step.a.attempts}×` : <span className="text-gray-600">absent</span>}
+                    {step.a ? `${step.a.state} · ${step.a.attempts}×` : <span className="text-gray-600">{t('wf.compare.absent')}</span>}
                   </td>
                   <td className="py-1.5 text-gray-400">
-                    {step.b ? `${step.b.state} · ${step.b.attempts}×` : <span className="text-gray-600">absent</span>}
+                    {step.b ? `${step.b.state} · ${step.b.attempts}×` : <span className="text-gray-600">{t('wf.compare.absent')}</span>}
                   </td>
                 </tr>
               )

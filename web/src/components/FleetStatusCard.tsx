@@ -8,10 +8,12 @@
 import { useEffect, useState } from 'react'
 import { Activity } from 'lucide-react'
 import { api, FleetStatus } from '../api'
+import { useI18n } from '../i18n'
 
 const FLEET_POLL_MS = 10000
 
 export function FleetStatusCard({ suspended = false }: { suspended?: boolean }) {
+  const { t } = useI18n()
   const [fleet, setFleet] = useState<FleetStatus | null>(null)
   const [unreachable, setUnreachable] = useState<string | null>(null)
   const [hidden, setHidden] = useState(false)
@@ -31,7 +33,7 @@ export function FleetStatusCard({ suspended = false }: { suspended?: boolean }) 
         .catch((e: any) => {
           if (cancelled) return
           if (first && e?.status === 404) { setHidden(true); return }
-          setUnreachable(e?.detail || e?.message || 'Fleet not reachable')
+          setUnreachable(e?.detail || e?.message || t('fleet.unreachable'))
         })
         .finally(() => { first = false })
     }
@@ -43,24 +45,24 @@ export function FleetStatusCard({ suspended = false }: { suspended?: boolean }) 
   if (hidden) return null
 
   return (
-    <div className="rounded-xl border border-gray-700/50 bg-gray-900/40 p-4" aria-label="Fleet status">
+    <div className="rounded-xl border border-gray-700/50 bg-gray-900/40 p-4" aria-label={t('fleet.aria')}>
       <div className="flex items-center gap-2 text-sm font-semibold text-gray-300">
-        <Activity size={15} aria-hidden="true" /> Fleet
+        <Activity size={15} aria-hidden="true" /> {t('fleet.title')}
         {fleet && <span className="ml-auto truncate font-mono text-xs text-gray-500" title={fleet.broker}>{fleet.broker}</span>}
       </div>
       {unreachable ? (
         <div className="mt-2 text-xs" role="status">
-          <p className="text-amber-300">Fleet not reachable</p>
+          <p className="text-amber-300">{t('fleet.unreachable')}</p>
           <p className="mt-0.5 text-gray-500">{unreachable}</p>
         </div>
       ) : !fleet ? (
-        <p className="mt-2 text-xs text-gray-500">Reading fleet…</p>
+        <p className="mt-2 text-xs text-gray-500">{t('fleet.reading')}</p>
       ) : (
         <div className="mt-2 space-y-1.5 text-xs">
           <p className="text-gray-300">
-            <span className="text-lg font-bold text-white">{fleet.live}</span> live
+            <span className="text-lg font-bold text-white">{fleet.live}</span> {t('fleet.live')}
             <span className="mx-2 text-gray-600">·</span>
-            {fleet.cleanup_pending} cleanup pending
+            {t('fleet.cleanupPending', { count: fleet.cleanup_pending })}
           </p>
           <div className="flex flex-wrap gap-1.5">
             {Object.entries(fleet.states ?? {}).map(([state, n]) => (

@@ -3,6 +3,7 @@ import { Mail, ChevronRight } from 'lucide-react'
 import { api, type TerminalMeta } from '../../api'
 import { useStore } from '../../store'
 import { usePoller } from '../../hooks/usePoller'
+import { useI18n } from '../../i18n'
 
 // The phone Inbox: one list of every running agent with its pending inbox
 // count, busiest first. Tapping a row opens the agent detail.
@@ -17,12 +18,13 @@ interface Row {
   pending: number
 }
 
-function pendingLabel(n: number): string {
-  if (n === 0) return 'No pending messages'
-  return `${n} pending message${n === 1 ? '' : 's'}`
+function pendingLabel(n: number, translate: (k: 'mobile.inbox.noPending' | 'mobile.inbox.pending.one' | 'mobile.inbox.pending.other', p?: { count: number }) => string): string {
+  if (n === 0) return translate('mobile.inbox.noPending')
+  return translate(n === 1 ? 'mobile.inbox.pending.one' : 'mobile.inbox.pending.other', { count: n })
 }
 
 export function InboxScreen({ onOpenAgent }: { onOpenAgent: (id: string) => void }) {
+  const { t } = useI18n()
   const sessions = useStore(s => s.sessions)
   const connected = useStore(s => s.connected)
   const sessionsFetchAttempted = useStore(s => s.sessionsFetchAttempted)
@@ -51,7 +53,7 @@ export function InboxScreen({ onOpenAgent }: { onOpenAgent: (id: string) => void
     setRows(next)
     setFailed(errors)
     setLoadedKey(key)
-    if (errors > 0) throw new Error('Could not read every session')
+    if (errors > 0) throw new Error(t('mobile.inbox.readSessionError'))
   }
 
   const { refresh } = usePoller(load, REFRESH_MS)
@@ -70,39 +72,39 @@ export function InboxScreen({ onOpenAgent }: { onOpenAgent: (id: string) => void
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-gray-400">Messages waiting for each agent. Tap an agent to read and reply.</p>
+      <p className="text-sm text-gray-400">{t('mobile.inbox.subtitle')}</p>
       {!loading && loadedKey === sessionsKey && failed > 0 && (
         <p role="status" className="text-sm text-amber-300">
-          {totalFailure ? 'Could not read your agents. It will try again.' : `Could not read ${failed} session${failed === 1 ? '' : 's'}; showing the rest.`}
+          {totalFailure ? t('mobile.inbox.totalFailure') : t(failed === 1 ? 'mobile.inbox.partialFailure.one' : 'mobile.inbox.partialFailure.other', { count: failed })}
         </p>
       )}
       {sessions.length === 0 && !connected && sessionsFetchAttempted ? (
-        <p role="status" className="text-sm text-amber-300">Could not load agents. It will try again.</p>
+        <p role="status" className="text-sm text-amber-300">{t('mobile.inbox.loadFailed')}</p>
       ) : sessions.length === 0 && !connected ? (
-        <p className="text-sm text-gray-500">Loading…</p>
+        <p className="text-sm text-gray-500">{t('common.loadingEllipsis')}</p>
       ) : loading && sessions.length > 0 ? (
-        <p className="text-sm text-gray-500">Loading…</p>
+        <p className="text-sm text-gray-500">{t('common.loadingEllipsis')}</p>
       ) : totalFailure ? null : empty ? (
-        <p className="text-sm text-gray-500">No agents are running.</p>
+        <p className="text-sm text-gray-500">{t('mobile.inbox.noAgentsRunning')}</p>
       ) : rows === null ? (
-        <p className="text-sm text-gray-500">Loading…</p>
+        <p className="text-sm text-gray-500">{t('common.loadingEllipsis')}</p>
       ) : (
-        <ul aria-label="Agent inboxes" className="divide-y divide-gray-800 overflow-hidden rounded-xl border border-gray-800 bg-gray-900/60">
-          {rows.map(({ terminal: t, session, pending }) => {
-            const profile = t.agent_profile || 'default'
+        <ul aria-label={t('mobile.inbox.listAria')} className="divide-y divide-gray-800 overflow-hidden rounded-xl border border-gray-800 bg-gray-900/60">
+          {rows.map(({ terminal: tItem, session, pending }) => {
+            const profile = tItem.agent_profile || t('mobile.inbox.defaultProfile')
             return (
-              <li key={t.id}>
+              <li key={tItem.id}>
                 <button
                   type="button"
-                  aria-label={`${profile} in ${session}: ${pendingLabel(pending)}`}
-                  onClick={() => onOpenAgent(t.id)}
+                  aria-label={t('mobile.inbox.rowAria', { profile, session, pending: pendingLabel(pending, t) })}
+                  onClick={() => onOpenAgent(tItem.id)}
                   className="flex w-full min-h-14 items-center gap-3 px-4 py-3 text-left active:bg-gray-800"
                 >
                   <Mail size={18} className={pending > 0 ? 'shrink-0 text-emerald-400' : 'shrink-0 text-gray-600'} aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-base font-medium text-gray-200">{profile}</span>
                     <span className="block truncate text-sm text-gray-500">
-                      {session} · <span className="font-mono">{t.id}</span>
+                      {session} · <span className="font-mono">{tItem.id}</span>
                     </span>
                   </span>
                   {pending > 0 ? (

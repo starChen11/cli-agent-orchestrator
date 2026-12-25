@@ -13,6 +13,7 @@ import {
   edgeLit,
   type FlowState,
 } from './flowModel'
+import { useI18n } from '../../i18n'
 
 export interface FlowDiagramProps {
   model: FlowModel
@@ -48,6 +49,7 @@ function edgePath(x1: number, y1: number, x2: number, y2: number): string {
 }
 
 export function FlowDiagram({ model, compact = false, states = null, path = null, selected = null, badge, onNodeClick, onNodeHover, children }: FlowDiagramProps) {
+  const { t } = useI18n()
   const s = compact ? COMPACT_SIZES : FULL_SIZES
   const layout = layoutFlow(model, s)
   // A case edge out of a diamond lights only when its case was taken (onPath).
@@ -100,8 +102,8 @@ export function FlowDiagram({ model, compact = false, states = null, path = null
           style={{ left: d.x, top: d.y, width: d.w, height: d.h }}
           data-testid={`flow-decision-${d.decision.stepId}`}
         >
-          <span className="text-[10.5px] text-gray-400">decides on</span>
-          <span className="max-w-[7rem] truncate font-mono text-xs text-amber-300">{d.decision.fields.join(', ') || 'its answer'}</span>
+          <span className="text-[10.5px] text-gray-400">{t('wf.flow.decidesOn')}</span>
+          <span className="max-w-[7rem] truncate font-mono text-xs text-amber-300">{d.decision.fields.join(', ') || t('wf.flow.itsAnswer')}</span>
         </div>
       ))}
 
@@ -125,13 +127,13 @@ export function FlowDiagram({ model, compact = false, states = null, path = null
             key={el.id}
             data-testid={`flow-end-${el.sourceKey}`}
             data-hot={taken ? 'true' : undefined}
-            title="The run ends on this path"
+            title={t('wf.flow.endTitle')}
             className={`absolute flex items-center justify-center rounded-lg border-[1.5px] border-dashed text-center ${
               taken ? 'border-emerald-500/70 text-emerald-200' : 'border-gray-600 text-gray-400'
             } bg-[#111a27] ${compact ? 'text-[11px]' : 'text-xs'}`}
             style={{ left: el.x, top: el.y, width: el.w, height: el.h }}
           >
-            Run ends
+            {t('wf.flow.runEnds')}
           </div>
         )
       })}
@@ -152,7 +154,7 @@ export function FlowDiagram({ model, compact = false, states = null, path = null
             onMouseEnter={onNodeHover ? () => onNodeHover(n.id) : undefined}
             onMouseLeave={onNodeHover ? () => onNodeHover(null) : undefined}
             onFocus={onNodeHover ? () => onNodeHover(n.id) : undefined}
-            aria-label={interactive ? `Step ${stepNumber(n.id)}: ${n.id}` : undefined}
+            aria-label={interactive ? t('wf.flow.stepAria', { n: stepNumber(n.id), id: n.id }) : undefined}
             aria-pressed={interactive ? isSelected : undefined}
             data-testid={`flow-node-${n.id}`}
             data-state={states ? state : undefined}
@@ -169,7 +171,7 @@ export function FlowDiagram({ model, compact = false, states = null, path = null
             ) : (
               <>
                 <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-gray-500">
-                  Step {stepNumber(n.id)}
+                  {t('wf.flow.stepHeading', { n: stepNumber(n.id) })}
                   {badge?.(n.id)}
                 </span>
                 <span className="mt-0.5 block truncate font-mono text-[13.5px] font-semibold text-gray-100">{n.id}</span>
@@ -179,7 +181,7 @@ export function FlowDiagram({ model, compact = false, states = null, path = null
                   </span>
                 ) : returns.length > 0 ? (
                   <span className="mt-1 inline-block max-w-full truncate rounded border border-violet-500/40 bg-violet-500/10 px-1.5 font-mono text-[11px] text-violet-200">
-                    returns {returns.join(', ')}
+                    {t('wf.flow.returns', { fields: returns.join(', ') })}
                   </span>
                 ) : (
                   <span className="mt-0.5 block truncate text-[11.5px] text-gray-400">{step?.agent}</span>

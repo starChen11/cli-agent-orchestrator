@@ -12,15 +12,16 @@ import { StatusBadge } from './StatusBadge'
 import { OutputViewer } from './OutputViewer'
 import { AgentDescription } from './AgentDescription'
 import { useModalPresence } from './useModalPresence'
+import { useI18n, type MessageKey } from '../i18n'
 
 export const FALLBACK_PROVIDERS = ['kiro_cli', 'claude_code', 'q_cli', 'codex', 'gemini_cli', 'hermes', 'kimi_cli', 'qwen_cli', 'copilot_cli', 'opencode_cli', 'cursor_cli', 'grok_cli', 'vibe']
 
-const SOURCE_LABELS: Record<string, string> = {
-  'built-in': 'Built-in',
-  'local': 'Local',
-  'kiro': 'Kiro',
-  'q_cli': 'Q CLI',
-  'opencode_cli': 'OpenCode',
+const SOURCE_LABEL_KEYS: Record<string, MessageKey> = {
+  'built-in': 'agentPanel.source.builtIn',
+  'local': 'agentPanel.source.local',
+  'kiro': 'agentPanel.source.kiro',
+  'q_cli': 'agentPanel.source.qCli',
+  'opencode_cli': 'agentPanel.source.openCode',
 }
 
 interface AgentPanelProps {
@@ -31,6 +32,8 @@ interface AgentPanelProps {
 }
 
 export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps = {}) {
+  const { t } = useI18n()
+  const sourceLabel = (src: string) => SOURCE_LABEL_KEYS[src] ? t(SOURCE_LABEL_KEYS[src]) : src
   const { sessions, fetchSessions, activeSession, activeSessionDetail, selectSession, createSession, deleteSession, terminalStatuses, setTerminalStatus } = useStore()
   const [provider, setProvider] = useState('kiro_cli')
   const [profile, setProfile] = useState('')
@@ -93,8 +96,8 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
     setConfirmShutdownAll(false)
     const done = sessions.length - failed.length
     showSnackbar(failed.length
-      ? { type: 'error', message: `Shut down ${done} session(s); failed: ${failed.join(', ')} (retry after cleanup finishes)` }
-      : { type: 'success', message: `Shut down ${done} session(s)` })
+      ? { type: 'error', message: t('agentPanel.shutdownAllPartial', { done, failed: failed.join(', ') }) }
+      : { type: 'success', message: t('agentPanel.shutdownAllDone', { done }) })
   }
   const [showSpawnModal, setShowSpawnModal] = useState(openSpawn)
   useModalPresence(showSpawnModal)
@@ -112,11 +115,11 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
       await api.deleteTerminal(id)
       if (liveTerminal?.id === id) setLiveTerminal(null)
       if (activeSession) await selectSession(activeSession)
-      showSnackbar({ type: 'success', message: `Terminal ${id} closed — tmux window killed` })
+      showSnackbar({ type: 'success', message: t('agentPanel.terminalClosed', { id }) })
     } catch (e: any) {
       showSnackbar({
         type: 'error',
-        message: e.detail || e.message || `Failed to close terminal ${id}`,
+        message: e.detail || e.message || t('agentPanel.terminalCloseFailed', { id }),
       })
     }
     setClosingTerminal(null)
@@ -130,9 +133,9 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
     try {
       await api.exitTerminal(id)
       if (activeSession) await selectSession(activeSession)
-      showSnackbar({ type: 'success', message: `Graceful exit sent to terminal ${id}` })
+      showSnackbar({ type: 'success', message: t('agentPanel.exitSent', { id }) })
     } catch {
-      showSnackbar({ type: 'error', message: `Failed to send exit to terminal ${id}` })
+      showSnackbar({ type: 'error', message: t('agentPanel.exitFailed', { id }) })
     }
     setExitingTerminal(null)
     setPendingExit(null)
@@ -145,11 +148,11 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
     try {
       await api.sendInput(terminalId, message, true)
       setSendInputValues(prev => ({ ...prev, [terminalId]: '' }))
-      showSnackbar({ type: 'success', message: `Message sent to terminal ${terminalId}` })
+      showSnackbar({ type: 'success', message: t('agentPanel.messageSent', { id: terminalId }) })
     } catch (error) {
       const failure = error as { status?: number; kind?: string }
       showSnackbar({ type: 'error', message: failure.status === 409 && failure.kind === 'terminal_waiting_for_answer'
-        ? 'The agent is waiting for an answer: open it to answer.' : `Failed to send message to terminal ${terminalId}` })
+        ? t('dashboard.snackbar.waitingForAnswer') : t('agentPanel.sendFailed', { id: terminalId }) })
     }
     setSendingInput(null)
   }
@@ -222,13 +225,13 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
     setAddingAgent(true)
     try {
       await api.addTerminalToSession(activeSession, addProvider, addProfile.trim(), addWorkDir.trim() || undefined)
-      showSnackbar({ type: 'success', message: 'Agent added to session' })
+      showSnackbar({ type: 'success', message: t('agentPanel.agentAdded') })
       setShowAddAgent(false)
       setAddProfile('')
       setAddWorkDir('')
       if (activeSession) await selectSession(activeSession)
     } catch (e: any) {
-      showSnackbar({ type: 'error', message: e.message || 'Failed to add agent' })
+      showSnackbar({ type: 'error', message: e.message || t('agentPanel.addFailed') })
     }
     setAddingAgent(false)
   }
@@ -247,7 +250,7 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
       <div className="bg-gray-800/60 border border-gray-700/50 rounded-xl p-5">
         <div className="flex items-center justify-between mb-1">
           <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-wide">
-            Sessions ({sessions.length})
+            {t('agentPanel.sessionsHeader', { count: sessions.length })}
           </h3>
           <div className="flex items-center gap-2">
             {sessions.length > 3 && (
@@ -257,7 +260,7 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
                   type="text"
                   value={sessionSearch}
                   onChange={e => setSessionSearch(e.target.value)}
-                  placeholder="Filter sessions..."
+                  placeholder={t('agentPanel.filterSessions')}
                   className="bg-gray-900 border border-gray-700 text-gray-200 text-xs rounded-lg pl-8 pr-3 py-1.5 w-48 focus:border-emerald-500 focus:outline-hidden"
                 />
               </div>
@@ -268,7 +271,7 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
                 className="flex items-center gap-2 border border-red-800/70 text-red-300 hover:bg-red-900/30 text-sm font-medium px-3 py-2 rounded-lg transition-colors"
               >
                 <Trash2 size={14} />
-                Shut down all
+                {t('agentPanel.shutDownAll')}
               </button>
             )}
             <button
@@ -276,15 +279,15 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
               className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
             >
               <Plus size={14} />
-              Spawn Agent
+              {t('agentPanel.spawnAgent')}
             </button>
           </div>
         </div>
         <p className="text-xs text-gray-500 mb-4">
-          A session is a workspace where agents collaborate. Each session can have multiple agents that communicate via messages. Click a session to see its agents.
+          {t('agentPanel.sessionsDesc')}
         </p>
         {sessions.length === 0 ? (
-          <p className="text-gray-500 text-sm">No active sessions. Spawn an agent above to create one.</p>
+          <p className="text-gray-500 text-sm">{t('agentPanel.noSessions')}</p>
         ) : (
           <div className="space-y-2">
             {sessions.filter(s => !sessionSearch || s.id.includes(sessionSearch) || s.name.includes(sessionSearch)).map(s => (
@@ -306,7 +309,7 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
                   <button
                     onClick={e => { e.stopPropagation(); deleteSession(s.id) }}
                     className="p-1.5 text-gray-500 hover:text-red-400 transition-colors rounded-sm"
-                    title="Delete session"
+                    title={t('agentPanel.deleteSessionTitle')}
                   >
                     <Trash2 size={14} />
                   </button>
@@ -323,15 +326,15 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
         <div className="bg-gray-800/60 border border-gray-700/50 rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-wide">
-              Terminals in {activeSession}
+              {t('agentPanel.terminalsIn', { session: activeSession ?? '' })}
             </h3>
             <button
               onClick={() => setShowAddAgent(!showAddAgent)}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-400 hover:text-emerald-400 bg-gray-900/50 hover:bg-gray-900 border border-gray-700/50 hover:border-emerald-700/50 rounded-lg transition-colors"
-              title="Add another agent to this session so they can collaborate"
+              title={t('agentPanel.addAgentTitle')}
             >
               <Plus size={14} />
-              Add Agent
+              {t('agentPanel.addAgent')}
             </button>
           </div>
 
@@ -339,35 +342,35 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
           {showAddAgent && (
             <div className="mb-4 p-4 bg-gray-900/70 border border-gray-700/50 rounded-lg space-y-3">
               <p className="text-xs text-gray-500">
-                Add another agent to this session. Agents in the same session can send messages to each other and coordinate on tasks. A supervisor can delegate work to agents you add here.
+                {t('agentPanel.addAgentDesc')}
               </p>
               <div className="flex gap-3 items-end flex-wrap">
                 <div className="min-w-[160px]">
-                  <label className="block text-xs text-gray-500 mb-1">Provider</label>
+                  <label className="block text-xs text-gray-500 mb-1">{t('agentPanel.provider')}</label>
                   <CustomSelect
                     value={addProvider}
                     onChange={setAddProvider}
-                    placeholder="Select provider..."
+                    placeholder={t('agentPanel.selectProvider')}
                     options={(providers.length > 0 ? providers : FALLBACK_PROVIDERS.map(n => ({ name: n, binary: '', installed: true }))).map(p => ({
                       value: p.name,
                       label: p.name.replace(/_/g, ' '),
-                      sublabel: !p.installed ? 'Not installed' : undefined,
+                      sublabel: !p.installed ? t('agentPanel.notInstalled') : undefined,
                       disabled: !p.installed,
                     }))}
                   />
                 </div>
                 <div className="flex-1 min-w-[180px]">
-                  <label className="block text-xs text-gray-500 mb-1">Agent Profile</label>
+                  <label className="block text-xs text-gray-500 mb-1">{t('agentPanel.agentProfile')}</label>
                   {profiles.length > 0 ? (
                     <CustomSelect
                       value={addProfile}
                       onChange={setAddProfile}
-                      placeholder="Select a profile..."
+                      placeholder={t('agentPanel.selectProfile')}
                       options={profiles.map(p => ({
                         value: p.name,
                         label: p.name,
                         sublabel: p.description || undefined,
-                        group: SOURCE_LABELS[p.source] || p.source,
+                        group: sourceLabel(p.source),
                       }))}
                     />
                   ) : (
@@ -375,7 +378,7 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
                       type="text"
                       value={addProfile}
                       onChange={e => setAddProfile(e.target.value)}
-                      placeholder="e.g. developer, reviewer"
+                      placeholder={t('agentPanel.profilePlaceholder')}
                       className="w-full bg-gray-900 border border-gray-700 text-gray-200 text-sm rounded-lg px-3 py-2.5 focus:border-emerald-500 focus:outline-hidden"
                     />
                   )}
@@ -386,11 +389,11 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
                   className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-medium px-4 py-2 rounded-lg transition-colors"
                 >
                   <Plus size={14} />
-                  {addingAgent ? 'Adding...' : 'Add'}
+                  {addingAgent ? t('agentPanel.adding') : t('agentPanel.add')}
                 </button>
               </div>
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Working Directory</label>
+                <label className="block text-xs text-gray-500 mb-1">{t('agentPanel.workingDirectory')}</label>
                 <div className="relative">
                   <FolderOpen size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
                   <input
@@ -398,7 +401,7 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
                     value={addWorkDir}
                     onChange={e => setAddWorkDir(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleAddAgent()}
-                    placeholder="/path/to/project (optional)"
+                    placeholder={t('agentPanel.workDirOptionalPlaceholder')}
                     className="w-full bg-gray-900 border border-gray-700 text-gray-200 text-sm font-mono rounded-lg pl-9 pr-3 py-2 focus:border-emerald-500 focus:outline-hidden"
                   />
                 </div>
@@ -407,113 +410,113 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
           )}
 
           <div className="space-y-2">
-            {activeSessionDetail.terminals.map(t => (
-              <div key={t.id} className="bg-gray-900/50 border border-gray-700/30 rounded-lg p-3 space-y-2">
+            {activeSessionDetail.terminals.map(term => (
+              <div key={term.id} className="bg-gray-900/50 border border-gray-700/30 rounded-lg p-3 space-y-2">
                 <div className="flex items-center justify-between mb-0.5">
                   <div className="flex items-center gap-3">
                     <TermIcon size={14} className="text-gray-400" />
-                    <span className="text-sm font-mono text-gray-300">{t.id}</span>
-                    <StatusBadge status={terminalStatuses[t.id] || null} />
-                    <span className="text-xs text-gray-500">{t.provider}</span>
-                    {t.agent_profile && <span className="text-xs text-emerald-400">{t.agent_profile}</span>}
-                    {t.ephemeral === true && <span className="text-[10px] text-amber-300">ephemeral</span>}
+                    <span className="text-sm font-mono text-gray-300">{term.id}</span>
+                    <StatusBadge status={terminalStatuses[term.id] || null} />
+                    <span className="text-xs text-gray-500">{term.provider}</span>
+                    {term.agent_profile && <span className="text-xs text-emerald-400">{term.agent_profile}</span>}
+                    {term.ephemeral === true && <span className="text-[10px] text-amber-300">{t('dashboard.terminal.ephemeral')}</span>}
                   </div>
                   <div className="flex items-center gap-2">
                     <button
-                      onClick={() => setInboxTerminalId(t.id)}
+                      onClick={() => setInboxTerminalId(term.id)}
                       className="relative flex items-center gap-2 px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-white text-xs font-medium rounded-lg transition-colors"
-                      title="View inbox"
-                      aria-label={(t.pending_inbox_count ?? 0) > 1 ? `Inbox: ${t.pending_inbox_count} pending messages` : 'Inbox'}
+                      title={t('agentPanel.viewInboxTitle')}
+                      aria-label={(term.pending_inbox_count ?? 0) > 1 ? t('dashboard.terminal.inboxPendingAria', { count: term.pending_inbox_count ?? 0 }) : t('agentPanel.inbox')}
                     >
                       <Mail size={14} />
-                      Inbox
-                      {(t.pending_inbox_count ?? 0) > 1 && (
+                      {t('agentPanel.inbox')}
+                      {(term.pending_inbox_count ?? 0) > 1 && (
                         <span aria-hidden="true" className="pointer-events-none absolute -top-2.5 -right-1 flex h-4 min-w-4 items-center justify-center whitespace-nowrap rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-none text-white">
-                          {t.pending_inbox_count}
+                          {term.pending_inbox_count}
                         </span>
                       )}
                     </button>
                     <button
-                      onClick={() => openTerminal(t.id, t.provider, t.agent_profile)}
+                      onClick={() => openTerminal(term.id, term.provider, term.agent_profile)}
                       className="flex items-center gap-2 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium rounded-lg transition-colors"
-                      title="Open live terminal"
+                      title={t('agentPanel.openTerminalTitle')}
                     >
                       <Monitor size={14} />
-                      Open Terminal
+                      {t('agentPanel.openTerminal')}
                     </button>
                     <button
-                      onClick={() => setOutputTerminalId(t.id)}
+                      onClick={() => setOutputTerminalId(term.id)}
                       className="flex items-center gap-2 px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-white text-xs font-medium rounded-lg transition-colors"
-                      title="View output"
+                      title={t('agentPanel.viewOutputTitle')}
                     >
                       <FileText size={14} />
-                      Output
+                      {t('agentPanel.output')}
                     </button>
                     <button
-                      onClick={() => setPendingExit(t as TerminalMeta)}
-                      disabled={exitingTerminal === t.id}
+                      onClick={() => setPendingExit(term as TerminalMeta)}
+                      disabled={exitingTerminal === term.id}
                       className="flex items-center gap-2 px-3 py-1.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white text-xs font-medium rounded-lg transition-colors"
-                      title="Graceful exit"
+                      title={t('agentPanel.gracefulExitTitle')}
                     >
                       <LogOut size={14} />
-                      {exitingTerminal === t.id ? 'Exiting...' : 'Graceful Exit'}
+                      {exitingTerminal === term.id ? t('agentPanel.exiting') : t('agentPanel.gracefulExit')}
                     </button>
                     <button
-                      onClick={() => setPendingClose(t as TerminalMeta)}
-                      disabled={closingTerminal === t.id}
+                      onClick={() => setPendingClose(term as TerminalMeta)}
+                      disabled={closingTerminal === term.id}
                       className="flex items-center gap-2 px-3 py-1.5 bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white text-xs font-medium rounded-lg transition-colors"
-                      title="Close terminal"
+                      title={t('agentPanel.closeTerminalTitle')}
                     >
                       <Trash2 size={14} />
-                      {closingTerminal === t.id ? 'Closing...' : 'Close'}
+                      {closingTerminal === term.id ? t('agentPanel.closing') : t('agentPanel.close')}
                     </button>
                   </div>
                 </div>
-                <AgentDescription className="mt-0.5!" id={t.id} description={t.description} onSaved={description => {
+                <AgentDescription className="mt-0.5!" id={term.id} description={term.description} onSaved={description => {
                   useStore.setState(state => ({ activeSessionDetail: state.activeSessionDetail ? {
                     ...state.activeSessionDetail,
-                    terminals: state.activeSessionDetail.terminals.map(terminal => terminal.id === t.id ? { ...terminal, description } : terminal),
+                    terminals: state.activeSessionDetail.terminals.map(terminal => terminal.id === term.id ? { ...terminal, description } : terminal),
                   } : null }))
                   const selectedSession = useStore.getState().activeSession
                   if (selectedSession) void selectSession(selectedSession)
                 }} />
                 {/* Working Directory Display */}
-                {terminalWorkDirs[t.id] && (
-                  <div className="flex items-center gap-1.5" title={terminalWorkDirs[t.id]!}>
+                {terminalWorkDirs[term.id] && (
+                  <div className="flex items-center gap-1.5" title={terminalWorkDirs[term.id]!}>
                     <FolderOpen size={12} className="text-gray-600 shrink-0" />
-                    <span className="text-xs font-mono text-gray-500 truncate max-w-[400px]">{terminalWorkDirs[t.id]}</span>
+                    <span className="text-xs font-mono text-gray-500 truncate max-w-[400px]">{terminalWorkDirs[term.id]}</span>
                   </div>
                 )}
                 {/* Quick Send Input */}
-                {!sendInputOpen[t.id] ? (
+                {!sendInputOpen[term.id] ? (
                   <button
-                    onClick={() => setSendInputOpen(prev => ({ ...prev, [t.id]: true }))}
+                    onClick={() => setSendInputOpen(prev => ({ ...prev, [term.id]: true }))}
                     className="text-xs text-gray-500 hover:text-gray-300 transition-colors"
                   >
-                    Message agent...
+                    {t('agentPanel.messageAgent')}
                   </button>
                 ) : (
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
-                      value={sendInputValues[t.id] || ''}
-                      onChange={e => setSendInputValues(prev => ({ ...prev, [t.id]: e.target.value }))}
-                      onKeyDown={e => { if (e.key === 'Enter') handleSendInput(t.id) }}
-                      placeholder="Type a message..."
+                      value={sendInputValues[term.id] || ''}
+                      onChange={e => setSendInputValues(prev => ({ ...prev, [term.id]: e.target.value }))}
+                      onKeyDown={e => { if (e.key === 'Enter') handleSendInput(term.id) }}
+                      placeholder={t('agentPanel.typeMessage')}
                       className="flex-1 bg-gray-900 border border-gray-700 text-gray-200 text-sm font-mono rounded-lg px-3 py-1.5 focus:border-emerald-500 focus:outline-hidden"
                       autoFocus
                     />
                     <PromptPresets
-                      current={sendInputValues[t.id] || ''}
-                      onInsert={text => setSendInputValues(prev => ({ ...prev, [t.id]: text }))}
+                      current={sendInputValues[term.id] || ''}
+                      onInsert={text => setSendInputValues(prev => ({ ...prev, [term.id]: text }))}
                     />
                     <button
-                      onClick={() => handleSendInput(t.id)}
-                      disabled={sendingInput === t.id || !(sendInputValues[t.id] || '').trim()}
+                      onClick={() => handleSendInput(term.id)}
+                      disabled={sendingInput === term.id || !(sendInputValues[term.id] || '').trim()}
                       className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-medium rounded-lg transition-colors"
                     >
                       <Send size={12} />
-                      {sendingInput === t.id ? 'Sending...' : 'Send'}
+                      {sendingInput === term.id ? t('agentPanel.sending') : t('agentPanel.send')}
                     </button>
                   </div>
                 )}
@@ -549,15 +552,15 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
       {/* Close Confirmation Modal */}
       <ConfirmModal
         open={!!pendingClose}
-        title="Close Terminal"
-        message="This will kill the tmux window and terminate the agent process. This action cannot be undone."
+        title={t('agentPanel.modal.closeTitle')}
+        message={t('agentPanel.modal.closeMessage')}
         details={pendingClose ? [
-          { label: 'Terminal ID', value: pendingClose.id },
-          { label: 'Provider', value: pendingClose.provider },
-          { label: 'Profile', value: pendingClose.agent_profile || 'none' },
-          { label: 'Session', value: pendingClose.tmux_session },
+          { label: t('agentPanel.detail.terminalId'), value: pendingClose.id },
+          { label: t('agentPanel.detail.provider'), value: pendingClose.provider },
+          { label: t('agentPanel.detail.profile'), value: pendingClose.agent_profile || t('agentPanel.modal.none') },
+          { label: t('agentPanel.detail.session'), value: pendingClose.tmux_session },
         ] : []}
-        confirmLabel="Close Terminal"
+        confirmLabel={t('agentPanel.modal.closeConfirm')}
         variant="danger"
         loading={!!closingTerminal}
         onConfirm={handleDeleteTerminal}
@@ -567,10 +570,10 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
       {/* Shut Down All Sessions Confirmation Modal */}
       <ConfirmModal
         open={confirmShutdownAll}
-        title="Shut down all sessions"
-        message="This closes every agent terminal in every session and deletes the sessions. This action cannot be undone."
-        details={[{ label: 'Sessions', value: sessions.map(s => s.name).join(', ') || 'none' }]}
-        confirmLabel="Shut down all"
+        title={t('agentPanel.modal.shutdownAllTitle')}
+        message={t('agentPanel.modal.shutdownAllMessage')}
+        details={[{ label: t('agentPanel.modal.sessionsLabel'), value: sessions.map(s => s.name).join(', ') || t('agentPanel.modal.none') }]}
+        confirmLabel={t('agentPanel.modal.shutdownAllConfirm')}
         variant="danger"
         loading={shuttingDownAll}
         onConfirm={handleShutdownAll}
@@ -580,15 +583,15 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
       {/* Graceful Exit Confirmation Modal */}
       <ConfirmModal
         open={!!pendingExit}
-        title="Graceful Exit"
-        message="This will send the provider-specific exit command (e.g., /exit). The agent will shut down gracefully."
+        title={t('agentPanel.modal.exitTitle')}
+        message={t('agentPanel.modal.exitMessage')}
         details={pendingExit ? [
-          { label: 'Terminal ID', value: pendingExit.id },
-          { label: 'Provider', value: pendingExit.provider },
-          { label: 'Profile', value: pendingExit.agent_profile || 'none' },
-          { label: 'Session', value: pendingExit.tmux_session },
+          { label: t('agentPanel.detail.terminalId'), value: pendingExit.id },
+          { label: t('agentPanel.detail.provider'), value: pendingExit.provider },
+          { label: t('agentPanel.detail.profile'), value: pendingExit.agent_profile || t('agentPanel.modal.none') },
+          { label: t('agentPanel.detail.session'), value: pendingExit.tmux_session },
         ] : []}
-        confirmLabel="Send Exit"
+        confirmLabel={t('agentPanel.modal.exitConfirm')}
         variant="warning"
         loading={!!exitingTerminal}
         onConfirm={handleExitTerminal}
@@ -603,9 +606,9 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
             {/* Modal header */}
             <div className="flex items-center justify-between p-5 border-b border-gray-700/50">
               <div>
-                <h3 className="text-base font-semibold text-gray-200">Spawn Agent</h3>
+                <h3 className="text-base font-semibold text-gray-200">{t('agentPanel.spawnAgent')}</h3>
                 <p className="text-xs text-gray-500 mt-1">
-                  Launch a new AI agent in its own isolated terminal session.
+                  {t('agentPanel.spawn.desc')}
                 </p>
               </div>
               <button
@@ -619,38 +622,38 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
             {/* Modal body */}
             <div className="p-5 space-y-4">
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Provider</label>
+                <label className="block text-xs text-gray-500 mb-1">{t('agentPanel.provider')}</label>
                 <CustomSelect
                   value={provider}
                   onChange={setProvider}
-                  placeholder="Select provider..."
+                  placeholder={t('agentPanel.selectProvider')}
                   options={(providers.length > 0 ? providers : FALLBACK_PROVIDERS.map(n => ({ name: n, binary: '', installed: true }))).map(p => ({
                     value: p.name,
                     label: p.name.replace(/_/g, ' '),
-                    sublabel: !p.installed ? 'Not installed' : undefined,
+                    sublabel: !p.installed ? t('agentPanel.notInstalled') : undefined,
                     disabled: !p.installed,
                   }))}
                 />
               </div>
 
               <div>
-                <label htmlFor={profiles.length === 0 && !loadingProfiles ? "spawn-profile" : undefined} className="block text-xs text-gray-500 mb-1">Agent Profile</label>
+                <label htmlFor={profiles.length === 0 && !loadingProfiles ? "spawn-profile" : undefined} className="block text-xs text-gray-500 mb-1">{t('agentPanel.agentProfile')}</label>
                 {loadingProfiles ? (
-                  <div className="bg-gray-900 border border-gray-700 text-gray-500 text-sm rounded-lg px-3 py-2.5">Loading profiles...</div>
+                  <div className="bg-gray-900 border border-gray-700 text-gray-500 text-sm rounded-lg px-3 py-2.5">{t('agentPanel.spawn.loadingProfiles')}</div>
                 ) : profiles.length > 0 ? (
                   <CustomSelect
                     searchable
-                    searchPlaceholder="Search profiles..."
-                    noResultsMessage="No profiles match"
-                    ariaLabel="Agent Profile"
+                    searchPlaceholder={t('agentPanel.spawn.searchProfiles')}
+                    noResultsMessage={t('agentPanel.spawn.noProfilesMatch')}
+                    ariaLabel={t('agentPanel.agentProfile')}
                     value={profile}
                     onChange={setProfile}
-                    placeholder="Select a profile..."
+                    placeholder={t('agentPanel.selectProfile')}
                     options={profiles.map(p => ({
                       value: p.name,
                       label: p.name,
                       sublabel: p.description || undefined,
-                      group: SOURCE_LABELS[p.source] || p.source,
+                      group: sourceLabel(p.source),
                     }))}
                   />
                 ) : (
@@ -659,14 +662,14 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
                     type="text"
                     value={profile}
                     onChange={e => setProfile(e.target.value)}
-                    placeholder="e.g. developer, reviewer"
+                    placeholder={t('agentPanel.profilePlaceholder')}
                     className="w-full bg-gray-900 border border-gray-700 text-gray-200 text-sm rounded-lg px-3 py-2.5 focus:border-emerald-500 focus:outline-hidden"
                   />
                 )}
               </div>
 
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Session Name <span className="text-gray-600">(optional)</span></label>
+                <label className="block text-xs text-gray-500 mb-1">{t('agentPanel.spawn.sessionName')} <span className="text-gray-600">{t('agentPanel.optional')}</span></label>
                 <div className="relative">
                   <Tag size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
                   <input
@@ -674,14 +677,14 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
                     value={sessionName}
                     onChange={e => setSessionName(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleCreate()}
-                    placeholder="my-session (or a random id like cao-a1b2c3d4)"
+                    placeholder={t('agentPanel.spawn.sessionNamePlaceholder')}
                     className="w-full bg-gray-900 border border-gray-700 text-gray-200 text-sm rounded-lg pl-9 pr-3 py-2.5 focus:border-emerald-500 focus:outline-hidden"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Working Directory <span className="text-gray-600">(optional)</span></label>
+                <label className="block text-xs text-gray-500 mb-1">{t('agentPanel.workingDirectory')} <span className="text-gray-600">{t('agentPanel.optional')}</span></label>
                 <div className="relative">
                   <FolderOpen size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
                   <input
@@ -689,7 +692,7 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
                     value={workingDirectory}
                     onChange={e => setWorkingDirectory(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleCreate()}
-                    placeholder="/path/to/project (defaults to home)"
+                    placeholder={t('agentPanel.workDirHomePlaceholder')}
                     className="w-full bg-gray-900 border border-gray-700 text-gray-200 text-sm font-mono rounded-lg pl-9 pr-3 py-2.5 focus:border-emerald-500 focus:outline-hidden"
                   />
                 </div>
@@ -698,7 +701,7 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
               {/* Quick-pick profiles */}
               {profiles.length > 0 && (
                 <div>
-                  <label className="block text-xs text-gray-500 mb-2">Quick pick</label>
+                  <label className="block text-xs text-gray-500 mb-2">{t('agentPanel.spawn.quickPick')}</label>
                   <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto">
                     {profiles.slice(0, 12).map(p => (
                       <button
@@ -711,7 +714,7 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
                         }`}
                       >
                         <span className="font-medium">{p.name}</span>
-                        <span className="text-[10px] text-gray-600 ml-1.5">{SOURCE_LABELS[p.source] || p.source}</span>
+                        <span className="text-[10px] text-gray-600 ml-1.5">{sourceLabel(p.source)}</span>
                       </button>
                     ))}
                   </div>
@@ -725,7 +728,7 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
                 onClick={() => closeSpawnModal()}
                 className="px-4 py-2 text-sm text-gray-400 hover:text-gray-200 transition-colors"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={handleCreate}
@@ -733,7 +736,7 @@ export function AgentPanel({ openSpawn = false, onSpawnClose }: AgentPanelProps 
                 className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors"
               >
                 <Play size={14} />
-                {creating ? 'Spawning...' : 'Spawn Agent'}
+                {creating ? t('agentPanel.spawn.spawning') : t('agentPanel.spawnAgent')}
               </button>
             </div>
           </div>

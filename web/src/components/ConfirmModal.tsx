@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Loader2, X } from 'lucide-react'
 import { useModalPresence } from './useModalPresence'
+import { useI18n } from '../i18n'
 
 interface ConfirmModalProps {
   open: boolean
@@ -27,14 +28,17 @@ export function ConfirmModal({
   title,
   message,
   details,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel,
+  cancelLabel,
   variant = 'danger',
   loading = false,
   confirmationText,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
+  const { t } = useI18n()
+  const resolvedConfirmLabel = confirmLabel ?? t('common.confirm')
+  const resolvedCancelLabel = cancelLabel ?? t('common.cancel')
   const cancelRef = useRef<HTMLButtonElement>(null)
   const [typed, setTyped] = useState('')
   useModalPresence(open)
@@ -84,7 +88,7 @@ export function ConfirmModal({
             <h3 id="confirm-modal-title" className="text-base font-semibold text-white">{title}</h3>
             <p id="confirm-modal-message" className="text-sm text-gray-400 mt-1">{message}</p>
           </div>
-          <button onClick={onCancel} aria-label="Close" className="shrink-0 p-1 text-gray-500 hover:text-white rounded-sm transition-colors">
+          <button onClick={onCancel} aria-label={t('common.close')} className="shrink-0 p-1 text-gray-500 hover:text-white rounded-sm transition-colors">
             <X size={16} />
           </button>
         </div>
@@ -105,11 +109,20 @@ export function ConfirmModal({
         {confirmationText !== undefined && (
           <div className="mx-6 mb-4">
             <label htmlFor="confirm-typed" className="block text-xs text-gray-400 mb-1.5">
-              Type <span className="font-mono text-gray-200 select-all">{confirmationText}</span> to confirm:
+              {(() => {
+                const [before, after] = t('confirm.typeToConfirm', { text: '__CAO_TEXT__' }).split('__CAO_TEXT__')
+                return (
+                  <>
+                    {before}
+                    <span className="font-mono text-gray-200 select-all">{confirmationText}</span>
+                    {after}
+                  </>
+                )
+              })()}
             </label>
             <input
               id="confirm-typed"
-              aria-label="Confirmation text"
+              aria-label={t('confirm.confirmationTextAria')}
               type="text"
               autoComplete="off"
               spellCheck={false}
@@ -128,7 +141,7 @@ export function ConfirmModal({
             disabled={loading}
             className="px-4 py-2 text-sm font-medium text-gray-300 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors focus:outline-hidden focus:ring-2 focus:ring-gray-500"
           >
-            {cancelLabel}
+            {resolvedCancelLabel}
           </button>
           <button
             onClick={onConfirm}
@@ -136,7 +149,7 @@ export function ConfirmModal({
             className={`px-4 py-2 text-sm font-medium text-white rounded-lg transition-all focus:outline-hidden focus:ring-2 disabled:opacity-60 flex items-center gap-2 ${colors.btn}`}
           >
             {loading && <Loader2 size={14} className="animate-spin" />}
-            {loading ? 'Closing...' : confirmLabel}
+            {loading ? t('confirm.closing') : resolvedConfirmLabel}
           </button>
         </div>
       </div>

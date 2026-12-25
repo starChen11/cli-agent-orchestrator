@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import type { ShellKey } from '../../router'
+import { useI18n } from '../../i18n'
 
 // The phone "More" list: every page that has no bottom-bar item of its own.
 // Rows are full width and at least 56 px tall.
@@ -19,8 +20,9 @@ interface MoreScreenProps {
 }
 
 export function MoreScreen({ items, locked, onNavigate }: MoreScreenProps) {
+  const { t } = useI18n()
   return (
-    <ul aria-label="More pages" className="divide-y divide-gray-800 overflow-hidden rounded-xl border border-gray-800 bg-gray-900/60">
+    <ul aria-label={t('mobile.more.aria')} className="divide-y divide-gray-800 overflow-hidden rounded-xl border border-gray-800 bg-gray-900/60">
       {items.map(item => (
         <li key={item.key}>
           <button

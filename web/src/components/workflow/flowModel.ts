@@ -20,6 +20,7 @@
 
 import type { WorkflowSpecStep, WorkflowSpecNextCase } from '../../api'
 import { promptStepRefs, readCondition, type BuilderCondition, type ConditionOp } from './workflowYaml'
+import { t, type MessageKey } from '../../i18n'
 
 export { promptStepRefs }
 
@@ -109,15 +110,15 @@ export interface FlowModel {
   entry: string | null
 }
 
-const OP_WORDS: Record<ConditionOp, string> = {
-  '==': 'is',
-  '!=': 'is not',
-  '>': 'is more than',
-  '>=': 'is at least',
-  '<': 'is less than',
-  '<=': 'is at most',
-  contains: 'contains',
-  '!contains': 'does not contain',
+const OP_WORD_KEYS: Record<ConditionOp, MessageKey> = {
+  '==': 'wf.flow.op.eq',
+  '!=': 'wf.flow.op.ne',
+  '>': 'wf.flow.op.gt',
+  '>=': 'wf.flow.op.ge',
+  '<': 'wf.flow.op.lt',
+  '<=': 'wf.flow.op.le',
+  contains: 'wf.flow.op.contains',
+  '!contains': 'wf.flow.op.notContains',
 }
 
 /** A string as a finite number, or null when it is not one. */
@@ -174,7 +175,7 @@ export function branchHolds(op: ConditionOp, value: string, tried: string | null
 
 /** A comparison in plain words, for an edge label or a hover card. */
 export function conditionWords(condition: FlowCondition): string {
-  return `${condition.field} ${OP_WORDS[condition.op]} ${condition.value}`
+  return `${condition.field} ${t(OP_WORD_KEYS[condition.op])} ${condition.value}`
 }
 
 function fieldType(source: WorkflowSpecStep | undefined, field: string): string | null {
@@ -203,7 +204,7 @@ function plainTarget(step: WorkflowSpecStep): string | null {
 function decisionOf(step: WorkflowSpecStep, raw: WorkflowSpecNextCase[]): FlowDecision {
   const cases: FlowCase[] = raw.map(entry => {
     const condition = readCondition(entry.when)
-    if (!condition) return { condition: null, target: caseTarget(entry, true), label: 'otherwise' }
+    if (!condition) return { condition: null, target: caseTarget(entry, true), label: t('wf.flow.otherwise') }
     return { condition, target: caseTarget(entry, false), label: conditionWords(condition) }
   })
   const fields: string[] = []
@@ -259,7 +260,7 @@ function variablesFor(conditions: FlowCondition[], byId: Record<string, Workflow
     const numeric = type === 'integer' || type === 'number' || reads.some(c => NUMERIC_OPS.has(c.op))
     const numbers = numeric ? numberChoices(reads) : null
     if (numbers) return { ...variable, choices: numbers }
-    return { ...variable, choices: [...variable.choices, { label: 'anything else', value: null }] }
+    return { ...variable, choices: [...variable.choices, { label: t('wf.flow.anythingElse'), value: null }] }
   })
 }
 
@@ -309,7 +310,7 @@ export function buildFlow(steps: WorkflowSpecStep[] | null | undefined): FlowMod
       kind: 'step',
       id: step.id,
       guard,
-      guardLabel: guard ? `if ${conditionWords(guard)}` : null,
+      guardLabel: guard ? t('wf.flow.guardIf', { cond: conditionWords(guard) }) : null,
     })
     const raw = nextCases(step)
     if (raw) {
@@ -323,7 +324,7 @@ export function buildFlow(steps: WorkflowSpecStep[] | null | undefined): FlowMod
       })
       // A list with no Otherwise ends the run when no case matches.
       // Its case index is one past the last case, so onPath can light it as the case taken.
-      if (decision.open) endEdge(decision.key, 'no case matches', decision.key, decision.cases.length)
+      if (decision.open) endEdge(decision.key, t('wf.flow.noCaseMatches'), decision.key, decision.cases.length)
       continue
     }
     const target = plainTarget(step)

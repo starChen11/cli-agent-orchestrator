@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { X, Terminal as TermIcon } from 'lucide-react'
 import { createXtermSession } from './terminal/xtermSession'
 import { useModalPresence } from './useModalPresence'
+import { useI18n } from '../i18n'
 
 interface TerminalViewProps {
   terminalId: string
@@ -11,6 +12,7 @@ interface TerminalViewProps {
 }
 
 export function TerminalView({ terminalId, provider, agentProfile, onClose }: TerminalViewProps) {
+  const { t } = useI18n()
   useModalPresence()
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -44,11 +46,11 @@ export function TerminalView({ terminalId, provider, agentProfile, onClose }: Te
           {agentProfile && <span className="text-xs text-emerald-400 bg-emerald-900/30 px-2 py-0.5 rounded-sm">{agentProfile}</span>}
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-[10px] text-gray-600">Click X to close</span>
+          <span className="text-[10px] text-gray-600">{t('terminalView.hint')}</span>
           <button
             onClick={onClose}
             className="p-1 text-gray-500 hover:text-white transition-colors rounded-sm"
-            title="Close terminal"
+            title={t('terminalView.closeTitle')}
           >
             <X size={18} />
           </button>

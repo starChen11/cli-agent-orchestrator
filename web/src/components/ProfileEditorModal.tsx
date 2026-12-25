@@ -17,6 +17,7 @@ import {
 } from './profileParams'
 import { useGeneration } from '../hooks/useGeneration'
 import { AlertTriangle, FilePen, Loader2, X } from 'lucide-react'
+import { useI18n } from '../i18n'
 
 /** How long the text must be still before the Params section reads it again. */
 export const PARAMS_READ_DEBOUNCE_MS = 500
@@ -69,6 +70,7 @@ const inputClass =
  * loaded or typed.
  */
 export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: ProfileEditorModalProps) {
+  const { t } = useI18n()
   useModalPresence(open)
   const [content, setContent] = useState('')
   const [cloneName, setCloneName] = useState('')
@@ -174,7 +176,7 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
         updateContent(res.content)
         readParams(res.content)
       })
-      .catch((e: ApiError) => setLoadError(e?.detail || e?.message || 'Failed to load profile source'))
+      .catch((e: ApiError) => setLoadError(e?.detail || e?.message || t('profileEditor.loadFailed')))
       .finally(() => setLoading(false))
   }, [open, mode, name])
 
@@ -210,15 +212,15 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
     const line = (text: string) => <p className="text-xs text-gray-500" data-testid="params-status">{text}</p>
     switch (paramsView.kind) {
       case 'reading':
-        return line('Reading the params from the text...')
+        return line(t('profileEditor.readingParams'))
       case 'editable':
-        return line(PARAMS_NOTE)
+        return line(t('profileEditor.paramsNote'))
       case 'cant-read':
-        return line('Fix the frontmatter to edit params here.')
+        return line(t('profileEditor.cantReadParams'))
       case 'text-only':
         return (
           <>
-            {line(`Text only. ${TEXT_ONLY_REASONS[paramsView.reason]} Edit the params in the text below.`)}
+            {line(t('profileEditor.textOnlyPrefix', { reason: t(`paramTextOnly.${paramsView.reason}` as const) || TEXT_ONLY_REASONS[paramsView.reason] }))}
             <ValidationFindings findings={paramsView.findings} />
           </>
         )
@@ -243,13 +245,13 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
         const check = await api.validateProfile(document)
         setFindings(check.messages ?? [])
         if (!check.valid) {
-          setSaveError('Validation failed — fix the errors below before saving.')
+          setSaveError(t('profileEditor.validationBlocked'))
           return
         }
       } catch (ve: any) {
         const status = (ve as ApiError)?.status
         if (typeof status === 'number' && status < 500) {
-          setSaveError((ve as ApiError)?.detail || ve?.message || 'Validation failed')
+          setSaveError((ve as ApiError)?.detail || ve?.message || t('profileCreate.validationFailed'))
           return
         }
         // Transport failure or server error on the pre-save check: this gate
@@ -265,11 +267,11 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
     } catch (e: any) {
       const err = e as ApiError
       if (err.status === 409) {
-        setSaveError(err.detail || `A profile named '${targetName}' already exists.`)
+        setSaveError(err.detail || t('profileCreate.alreadyExists', { name: targetName }))
       } else if (err.status === 404) {
-        setSaveError(err.detail || `Profile '${name}' is not editable: only local-store profiles can be replaced.`)
+        setSaveError(err.detail || t('profileEditor.notEditable', { name }))
       } else {
-        setSaveError(err.detail || err.message || 'Failed to save profile')
+        setSaveError(err.detail || err.message || t('profileEditor.saveFailed'))
         // Same {severity, message, path} shape as validate findings — render
         // through the findings panel rather than a separate flat list.
         const meta = err.detailMeta as { errors?: ProfileValidationMessage[] } | undefined
@@ -282,7 +284,7 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
   }
 
   return (
-    <div className="fixed inset-0 z-60 flex items-center justify-center" role="dialog" aria-label={mode === 'edit' ? 'Edit profile' : 'Clone profile'}>
+    <div className="fixed inset-0 z-60 flex items-center justify-center" role="dialog" aria-label={mode === 'edit' ? t('profileEditor.dialogEditAria') : t('profileEditor.dialogCloneAria')}>
       {/* Backdrop close is gated on !saving: Cancel is already disabled
           during a save, and an overlay click mid-flight would unmount the
           modal while the request resolves — success snackbar with no modal,
@@ -295,12 +297,12 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
             <FilePen size={18} className="text-blue-400" />
           </div>
           <h3 className="text-base font-semibold text-white flex-1">
-            {mode === 'edit' ? <>Edit <span className="font-mono">{name}</span></> : <>Clone <span className="font-mono">{name}</span></>}
+            {mode === 'edit' ? <>{t('profileEditor.titleEdit')}<span className="font-mono">{name}</span></> : <>{t('profileEditor.titleClone')}<span className="font-mono">{name}</span></>}
           </h3>
           {/* Gated like Cancel and the backdrop: closing mid-save unmounts
               the modal, so a late 400 rejection lands nowhere and the user
               believes the save succeeded (#692 review). */}
-          <button onClick={saving ? undefined : onClose} disabled={saving} aria-label="Close" className="p-1 text-gray-500 hover:text-white rounded-sm transition-colors disabled:opacity-50">
+          <button onClick={saving ? undefined : onClose} disabled={saving} aria-label={t('common.close')} className="p-1 text-gray-500 hover:text-white rounded-sm transition-colors disabled:opacity-50">
             <X size={16} />
           </button>
         </div>
@@ -310,15 +312,15 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
           {mode === 'clone' && (
             <div>
               <label className="block text-xs text-gray-400 mb-1" htmlFor="clone-name">
-                <span className="text-gray-300">New profile name</span>
+                <span className="text-gray-300">{t('profileEditor.cloneNameLabel')}</span>
                 <span className="text-red-400 ml-0.5">*</span>
                 <span className="block text-gray-600 mt-0.5">
-                  The copy is created in the local store; the frontmatter name is updated to match.
+                  {t('profileEditor.cloneNameDesc')}
                 </span>
               </label>
               <input
                 id="clone-name"
-                aria-label="New profile name"
+                aria-label={t('profileEditor.cloneNameLabel')}
                 type="text"
                 value={cloneName}
                 onChange={e => setCloneName(e.target.value)}
@@ -329,7 +331,7 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
 
           {loading && (
             <div className="flex items-center gap-2 text-sm text-gray-500" data-testid="source-loading">
-              <Loader2 size={14} className="animate-spin" /> Loading source…
+              <Loader2 size={14} className="animate-spin" /> {t('profileEditor.loadingSource')}
             </div>
           )}
 
@@ -353,7 +355,7 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
 
           {!loading && !loadError && (
             <textarea
-              aria-label="Profile source"
+              aria-label={t('profileEditor.sourceAria')}
               value={content}
               onChange={e => {
                 updateContent(e.target.value)
@@ -389,7 +391,7 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
             disabled={saving}
             className="px-4 py-2 text-sm font-medium text-gray-300 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             onClick={handleSave}
@@ -397,7 +399,7 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
             className="px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-all disabled:opacity-50 flex items-center gap-2"
           >
             {saving && <Loader2 size={14} className="animate-spin" />}
-            {saving ? 'Saving…' : mode === 'edit' ? 'Save changes' : 'Create copy'}
+            {saving ? t('profileEditor.saving') : mode === 'edit' ? t('profileEditor.saveChanges') : t('profileEditor.createCopy')}
           </button>
         </div>
       </div>

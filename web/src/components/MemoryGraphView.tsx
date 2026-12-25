@@ -14,6 +14,7 @@ import Sigma, { DEFAULT_STYLES } from 'sigma'
 import { Brain, Download, RefreshCw, X } from 'lucide-react'
 import { api, ApiError, GraphView, MemoryDetail } from '../api'
 import { useStore } from '../store'
+import { useI18n } from '../i18n'
 
 const HUB_SIZE = 12
 const DEFAULT_SIZE = 6
@@ -62,6 +63,7 @@ export function buildGraph(view: GraphView): Graph {
 }
 
 export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
+  const { t } = useI18n()
   const { showSnackbar } = useStore()
 
   const [view, setView] = useState<GraphView | null>(null)
@@ -121,7 +123,7 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
     } catch (e) {
       const err = e as ApiError
       setSelectedNode(current => {
-        if (current === nodeId) setDetailError(err.detail || err.message || 'Failed to load memory')
+        if (current === nodeId) setDetailError(err.detail || err.message || t('memory.loadFailed'))
         return current
       })
     }
@@ -144,31 +146,19 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
       const err = e as ApiError
       setView(null)
       if (err.status === 400) {
-        setError(err.detail || 'This scope cannot be viewed as a graph.')
+        setError(err.detail || t('memoryGraph.errScope'))
       } else if (err.status === 404) {
-        setError(err.detail || 'Graph provider not found (is memory enabled?).')
+        setError(err.detail || t('memoryGraph.errNotFound'))
       } else if (err.status === 504 && err.kind === 'graph_projection_timeout') {
         const timeout = err.detailMeta?.timeout_s
-        const timeoutText = typeof timeout === 'number' ? `${timeout}s` : 'the server limit'
-        setError(`Graph projection timed out on the server after ${timeoutText}. The CAO server stayed responsive; refresh to retry or disable memory lint enrichment.`)
+        const timeoutText = typeof timeout === 'number' ? `${timeout}s` : t('memoryGraph.errServerLimit')
+        setError(t('memoryGraph.errProjectionTimeout', { timeout: timeoutText }))
       } else if (err.name === 'AbortError') {
-        // The AbortController in api.ts fired after the 120s graph budget. The
-        // wiki-lint projection is ~30s typical / up to ~148s under load, so a
-        // full timeout usually means the CAO server is stuck or down rather
-        // than merely slow.
-        setError(
-          'Graph fetch timed out (waited 120s). The wiki-lint projection is ~30s typical, up to ~148s under load, so a full timeout usually means the CAO server is stuck or down. In dev the UI proxies to cao-server on :9889 — check it’s running (uv run cao-server), then Refresh.',
-        )
+        setError(t('memoryGraph.errFetchTimeout'))
       } else if (err.status === undefined) {
-        // No HTTP status = the fetch never reached a server (connection
-        // refused / proxy target down). The web UI is same-origin: in dev Vite
-        // proxies /graph + /memory to cao-server on :9889; the bundled UI is
-        // served by that same server. Either way the target isn’t answering.
-        setError(
-          'Couldn’t reach the CAO server. In dev the UI proxies to cao-server on :9889 — make sure it’s running (uv run cao-server). On the bundled UI, the CAO server serves this page directly, so it should already be up.',
-        )
+        setError(t('memoryGraph.errUnreachable'))
       } else {
-        setError(err.detail || err.message || 'The CAO server returned an error.')
+        setError(err.detail || err.message || t('memoryGraph.errGeneric'))
       }
     } finally {
       // Only the latest request may flip the spinner off — a stale finally
@@ -298,21 +288,21 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
       const first = n ? ` (${res.written_files[0]})` : ''
       showSnackbar({
         type: 'success',
-        message: `Exported ${n} note${n === 1 ? '' : 's'} to vault "${res.dest}"${first}`,
+        message: t(n === 1 ? 'memoryGraph.exported.one' : 'memoryGraph.exported.other', { count: n, dest: res.dest, first }),
       })
     } catch (e) {
       const err = e as ApiError
       let message: string
       if (err.status === 401 || err.status === 403) {
-        message = 'Export not authorized (needs cao:write). With auth off this should not happen.'
+        message = t('memoryGraph.exportUnauthorized')
       } else if (err.status === 422) {
         // Secret gate: err.detail names only the matched PATTERN, never the
         // content. Surface it verbatim; nothing was written.
-        message = `Export blocked by the secret gate: ${err.detail || 'a secret pattern matched'}. Nothing was written.`
+        message = t('memoryGraph.exportSecretBlocked', { detail: err.detail || t('memoryGraph.exportSecretFallback') })
       } else if (err.status === 400) {
-        message = err.detail || 'Bad export destination or private scope.'
+        message = err.detail || t('memoryGraph.exportBadDest')
       } else {
-        message = err.detail || err.message || 'Export failed.'
+        message = err.detail || err.message || t('memoryGraph.exportFailed')
       }
       showSnackbar({ type: 'error', message })
     } finally {
@@ -328,9 +318,9 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
     return (
       <div className="bg-gray-800/60 border border-gray-700/50 rounded-xl p-8 text-center">
         <Brain size={32} className="mx-auto text-gray-600 mb-3" />
-        <p className="text-gray-400 text-sm">Pick <span className="text-emerald-400">global</span> or <span className="text-emerald-400">project</span> to view the graph.</p>
+        <p className="text-gray-400 text-sm">{t('memoryGraph.pickScopeBefore')}<span className="text-emerald-400">global</span>{t('memoryGraph.pickScopeOr')}<span className="text-emerald-400">project</span>{t('memoryGraph.pickScopeAfter')}</p>
         <p className="text-gray-600 text-xs mt-1">
-          The <span className="text-gray-400">All scopes</span>, <span className="text-gray-400">session</span> and <span className="text-gray-400">agent</span> tiers are private and cannot be projected as a graph.
+          {t('memoryGraph.privateHintBefore')}<span className="text-gray-400">{t('memoryGraph.privateHintAll')}</span>{t('memoryGraph.privateHintMid')}<span className="text-gray-400">session</span>{t('memoryGraph.privateHintAnd')}<span className="text-gray-400">agent</span>{t('memoryGraph.privateHintAfter')}
         </p>
       </div>
     )
@@ -341,32 +331,32 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
       {/* Toolbar */}
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-wide">
-          Knowledge Graph{view ? ` (${view.nodes.length} node${view.nodes.length === 1 ? '' : 's'})` : ''}
+          {t('memoryGraph.title')}{view ? t(view.nodes.length === 1 ? 'memoryGraph.nodeCount.one' : 'memoryGraph.nodeCount.other', { count: view.nodes.length }) : ''}
         </h3>
         <div className="flex items-center gap-2">
           <button
             onClick={fetchGraph}
             disabled={loading}
             className="flex items-center gap-2 bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-gray-200 text-sm font-medium px-3 py-2 rounded-lg transition-colors"
-            title="Rebuild the graph"
+            title={t('memoryGraph.refreshTitle')}
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            Refresh
+            {t('memoryGraph.refresh')}
           </button>
           <button
             onClick={handleExport}
             disabled={!hasGraph || exporting}
             className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-medium px-3 py-2 rounded-lg transition-colors"
-            title={hasGraph ? 'Export this graph to an Obsidian vault' : 'Load a graph first'}
+            title={hasGraph ? t('memoryGraph.exportTitleReady') : t('memoryGraph.exportTitleEmpty')}
           >
             <Download size={14} />
-            {exporting ? 'Exporting…' : 'Export to Obsidian'}
+            {exporting ? t('memoryGraph.exporting') : t('memoryGraph.exportObsidian')}
           </button>
         </div>
       </div>
       {lintDisabled ? (
         <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-          Memory lint enrichment is disabled; this graph shows related-key topology only.
+          {t('memoryGraph.lintDisabled')}
         </div>
       ) : null}
 
@@ -377,21 +367,21 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
           {loading ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6" data-testid="graph-loading">
               <RefreshCw size={26} className="text-emerald-500 animate-spin mb-3" />
-              <p className="text-gray-300 text-sm">Building graph…</p>
-              <p className="text-gray-500 text-xs mt-1">This can take ~30s (up to ~148s under load) — the server runs wiki-lint detectors.</p>
+              <p className="text-gray-300 text-sm">{t('memoryGraph.building')}</p>
+              <p className="text-gray-500 text-xs mt-1">{t('memoryGraph.buildingHint')}</p>
             </div>
           ) : error ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6" data-testid="graph-error">
               <X size={28} className="text-red-500 mb-3" />
               <p className="text-red-400 text-sm">{error}</p>
-              <button onClick={fetchGraph} className="mt-3 text-emerald-400 text-xs hover:underline">Retry</button>
+              <button onClick={fetchGraph} className="mt-3 text-emerald-400 text-xs hover:underline">{t('common.retry')}</button>
             </div>
           ) : !hasGraph ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6" data-testid="graph-empty">
               <Brain size={32} className="text-gray-600 mb-3" />
-              <p className="text-gray-500 text-sm">No graph for this scope.</p>
+              <p className="text-gray-500 text-sm">{t('memoryGraph.empty')}</p>
               <p className="text-gray-600 text-xs mt-1">
-                Scope <code className="text-emerald-400">{scope}</code>{scopeId ? <> / <code className="text-emerald-400">{scopeId}</code></> : null} has no topics yet.
+                {t('memoryGraph.emptyHintBefore')}<code className="text-emerald-400">{scope}</code>{scopeId ? <> / <code className="text-emerald-400">{scopeId}</code></> : null}{t('memoryGraph.emptyHintAfter')}
               </p>
             </div>
           ) : null}
@@ -410,7 +400,7 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
                 {detail && detail.id === selectedNode && (
                   <div className="text-xs text-gray-500 mt-1">
                     {detail.data.memory_type}
-                    {detail.data.updated_at ? ` · updated ${new Date(detail.data.updated_at).toLocaleString()}` : ''}
+                    {detail.data.updated_at ? t('memoryGraph.updatedAt', { time: new Date(detail.data.updated_at).toLocaleString() }) : ''}
                   </div>
                 )}
               </div>
@@ -422,13 +412,13 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
                     {detail.data.content}
                   </div>
                 ) : (
-                  <div className="text-gray-500 text-sm">Loading “{selectedNode}”…</div>
+                  <div className="text-gray-500 text-sm">{t('memoryGraph.loadingTopic', { id: selectedNode })}</div>
                 )}
               </div>
             </>
           ) : (
             <div className="flex-1 flex items-center justify-center text-center px-6">
-              <p className="text-gray-500 text-sm">Click a node in the graph to read that memory.</p>
+              <p className="text-gray-500 text-sm">{t('memoryGraph.clickHint')}</p>
             </div>
           )}
         </aside>
@@ -436,10 +426,10 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
 
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-4 mt-3 text-xs text-gray-500">
-        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full" style={{ background: DEFAULT_NODE_COLOR }} /> topic</span>
-        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full" style={{ background: ORPHAN_COLOR }} /> orphan</span>
-        <span className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded-full" style={{ background: DEFAULT_NODE_COLOR }} /> larger = hub</span>
-        <span className="flex items-center gap-1.5"><span className="inline-block w-3.5 h-0.5" style={{ background: CONTRADICTION_COLOR }} /> contradiction edge</span>
+        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full" style={{ background: DEFAULT_NODE_COLOR }} /> {t('memoryGraph.legend.topic')}</span>
+        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full" style={{ background: ORPHAN_COLOR }} /> {t('memoryGraph.legend.orphan')}</span>
+        <span className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded-full" style={{ background: DEFAULT_NODE_COLOR }} /> {t('memoryGraph.legend.hub')}</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block w-3.5 h-0.5" style={{ background: CONTRADICTION_COLOR }} /> {t('memoryGraph.legend.contradiction')}</span>
       </div>
     </div>
   )

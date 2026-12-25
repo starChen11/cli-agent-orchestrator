@@ -17,6 +17,7 @@
 // file. Nothing about a param is asked at run time.
 
 import type { ProfileParamDecl, WorkflowInputDecl, WorkflowSpec, WorkflowSpecStep, WorkflowStepCall } from '../../api'
+import { t, type MessageKey } from '../../i18n'
 
 export type StepCall = WorkflowStepCall
 
@@ -512,10 +513,26 @@ export function conditionText(condition: BuilderCondition, type: AnswerType | nu
   return `${ref} ${condition.op} ${literal}`
 }
 
+const OP_LABEL_KEYS: Record<ConditionOp, MessageKey> = {
+  '==': 'wf.flow.op.eq',
+  '!=': 'wf.flow.op.ne',
+  '>': 'wf.flow.op.gt',
+  '>=': 'wf.flow.op.ge',
+  '<': 'wf.flow.op.lt',
+  '<=': 'wf.flow.op.le',
+  contains: 'wf.flow.op.contains',
+  '!contains': 'wf.flow.op.notContains',
+}
+
 /** A condition in plain words, for the flow preview: "if check.verdict is pass". Null until a name is picked. */
 export function conditionLabel(condition: BuilderCondition | null): string | null {
   if (!condition || condition.stepId === '' || condition.field === '') return null
-  return `if ${condition.stepId}.${condition.field} ${CONDITION_OP_LABELS[condition.op]} ${condition.value}`
+  return t('wf.yaml.condLabel', {
+    stepId: condition.stepId,
+    field: condition.field,
+    op: t(OP_LABEL_KEYS[condition.op]),
+    value: condition.value,
+  })
 }
 
 /**
@@ -523,10 +540,10 @@ export function conditionLabel(condition: BuilderCondition | null): string | nul
  * check-dlq", "then the run ends", or "decides between 2 paths".
  */
 export function nextLabel(next: BuilderNext): string {
-  if (next.kind === 'end') return 'then the run ends'
-  if (next.kind === 'step') return next.to === '' ? 'then nowhere yet' : `then ${next.to}`
+  if (next.kind === 'end') return t('wf.yaml.nextEnd')
+  if (next.kind === 'step') return next.to === '' ? t('wf.yaml.nextNowhere') : t('wf.yaml.nextStep', { to: next.to })
   const n = next.cases.length
-  return `decides between ${n} path${n === 1 ? '' : 's'}`
+  return n === 1 ? t('wf.yaml.nextDecide.one') : t('wf.yaml.nextDecide.other', { count: n })
 }
 
 /**
@@ -990,16 +1007,16 @@ export const PLACEHOLDER_MESSAGE =
   'Param values are fixed when you build the workflow, so {{...}} placeholders are not allowed.'
 
 function nameError(value: string, what: string): string | null {
-  if (value === '') return `Enter ${what}.`
-  return NAME_RE.test(value) ? null : NAME_HINT
+  if (value === '') return t('wf.yaml.enterWhat', { what })
+  return NAME_RE.test(value) ? null : t('wf.yaml.nameHint')
 }
 
 /** The checks every param value gets, declared or free-form. */
 function paramValueError(value: string): string | null {
-  if (LINE_BREAK_RE.test(value)) return 'A param value cannot contain a line break.'
+  if (LINE_BREAK_RE.test(value)) return t('wf.yaml.paramLineBreak')
   // Count code points, as the server does, not UTF-16 units.
-  if ([...value].length > MAX_PARAM_VALUE_CHARS) return `A param value can have at most ${MAX_PARAM_VALUE_CHARS} characters.`
-  if (PLACEHOLDER_RE.test(value)) return PLACEHOLDER_MESSAGE
+  if ([...value].length > MAX_PARAM_VALUE_CHARS) return t('wf.yaml.paramMaxChars', { max: MAX_PARAM_VALUE_CHARS })
+  if (PLACEHOLDER_RE.test(value)) return t('wf.yaml.placeholderMsg')
   return null
 }
 
@@ -1011,12 +1028,12 @@ function listValues(values: string[]): string {
 
 /** A declared param's value against its declaration. An empty value is missing. */
 function declaredValueError(param: DeclaredParam, value: string): string | null {
-  if (value === '') return param.required ? 'Required.' : null
+  if (value === '') return param.required ? t('wf.yaml.required') : null
   const general = paramValueError(value)
   if (general) return general
-  if (param.enum) return param.enum.includes(value) ? null : `Use one of: ${listValues(param.enum)}`
-  if (param.type === 'int' && !PARAM_INT_RE.test(value)) return 'Use a whole number, up to 18 digits.'
-  if (param.type === 'bool' && value !== 'true' && value !== 'false') return 'Use true or false.'
+  if (param.enum) return param.enum.includes(value) ? null : t('wf.yaml.useOneOf', { values: listValues(param.enum) })
+  if (param.type === 'int' && !PARAM_INT_RE.test(value)) return t('wf.yaml.wholeNumber18')
+  if (param.type === 'bool' && value !== 'true' && value !== 'false') return t('wf.yaml.useTrueOrFalse')
   return null
 }
 
@@ -1035,12 +1052,12 @@ function repeats(keys: string[]): Set<number> {
 function allowedError(field: AnswerField): string | null {
   const values = allowedValues(field)
   if (values.length === 0) return null
-  if (values.length > MAX_ENUM_VALUES) return `List at most ${MAX_ENUM_VALUES} values.`
+  if (values.length > MAX_ENUM_VALUES) return t('wf.yaml.maxValues', { max: MAX_ENUM_VALUES })
   if (field.type === 'integer' && values.some(v => !PARAM_INT_RE.test(v) || intText(v) === null)) {
-    return 'Use whole numbers, separated by commas.'
+    return t('wf.yaml.wholeNumbersComma')
   }
   const normal = field.type === 'integer' ? values.map(v => intText(v) ?? v) : values
-  return new Set(normal).size === normal.length ? null : 'List each value once.'
+  return new Set(normal).size === normal.length ? null : t('wf.yaml.listOnce')
 }
 
 /**
@@ -1061,43 +1078,43 @@ function conditionErrors(
   where: 'when' | 'case' = 'when',
 ): Record<string, string> {
   const names = where === 'case' ? namesAt(steps, index) : namesBefore(steps, index)
-  const reach = where === 'case' ? 'this step or an earlier step' : 'an earlier step'
-  if (condition.stepId === '' || condition.field === '') return { field: `Pick a name ${reach} returns.` }
+  const reach = where === 'case' ? t('wf.yaml.reachThisOrEarlier') : t('wf.yaml.reachEarlier')
+  if (condition.stepId === '' || condition.field === '') return { field: t('wf.yaml.pickReturnedName', { reach }) }
   const source = matchIn(names, condition)
   if (!source) {
-    return { field: where === 'case' ? 'Nothing this step can read returns this name. Pick another.' : 'No earlier step returns this name. Pick another.' }
+    return { field: where === 'case' ? t('wf.yaml.noReadableName') : t('wf.yaml.noEarlierName') }
   }
   const out: Record<string, string> = {}
   const values = allowedValues(source)
   const value = condition.value
   if (isTextOp(condition.op)) {
-    if (source.type !== 'string') return { op: `${CONDITION_OP_LABELS[condition.op]} works on text only.` }
-    if (value === '') out.value = 'Enter the text to look for.'
-    else if (value.includes("'") && value.includes('"')) out.value = 'The text cannot hold both \' and ".'
+    if (source.type !== 'string') return { op: t('wf.yaml.opTextOnly', { op: t(OP_LABEL_KEYS[condition.op]) }) }
+    if (value === '') out.value = t('wf.yaml.enterTextToLookFor')
+    else if (value.includes("'") && value.includes('"')) out.value = t('wf.yaml.noBothQuotesText')
     else if (values.length > 0 && !values.some(v => fold(v).includes(fold(value)))) {
-      out.value = 'None of the allowed values holds this text.'
+      out.value = t('wf.yaml.noAllowedContains')
     }
     return out
   }
   if (isNumericOp(condition.op)) {
-    if (source.type !== 'integer') return { op: `${CONDITION_OP_LABELS[condition.op]} works on whole numbers only.` }
+    if (source.type !== 'integer') return { op: t('wf.yaml.opIntOnly', { op: t(OP_LABEL_KEYS[condition.op]) }) }
     // The server's grammar: an optional minus and 1 to 18 digits. "+5" or "05.0" would be refused there.
-    if (!PARAM_INT_RE.test(value.trim())) out.value = 'Use a whole number, up to 18 digits.'
+    if (!PARAM_INT_RE.test(value.trim())) out.value = t('wf.yaml.wholeNumber18')
     return out
   }
   if (source.type === 'boolean') {
-    if (value !== 'true' && value !== 'false') out.value = 'Pick true or false.'
+    if (value !== 'true' && value !== 'false') out.value = t('wf.yaml.pickTrueOrFalse')
   } else if (source.type === 'integer') {
-    if (!PARAM_INT_RE.test(value.trim())) out.value = 'Use a whole number, up to 18 digits.'
+    if (!PARAM_INT_RE.test(value.trim())) out.value = t('wf.yaml.wholeNumber18')
     else if (values.length > 0 && !values.map(v => intText(v) ?? v).includes(intText(value) ?? value.trim())) {
-      out.value = `Use one of: ${listValues(values)}`
+      out.value = t('wf.yaml.useOneOf', { values: listValues(values) })
     }
   } else if (value === '') {
-    out.value = 'Enter a value.'
+    out.value = t('wf.yaml.enterValue')
   } else if (value.includes("'") && value.includes('"')) {
-    out.value = 'The value cannot hold both \' and ".'
+    out.value = t('wf.yaml.noBothQuotesValue')
   } else if (values.length > 0 && !values.includes(value)) {
-    out.value = `Use one of: ${listValues(values)}`
+    out.value = t('wf.yaml.useOneOf', { values: listValues(values) })
   }
   return out
 }
@@ -1116,28 +1133,28 @@ export function validateBuilder(wf: BuilderWorkflow): BuilderErrors {
     if (message) errors[key] = message
   }
 
-  put('name', nameError(wf.name, 'a workflow name'))
+  put('name', nameError(wf.name, t('wf.yaml.whatWorkflowName')))
 
   const repeatedInputs = repeats(wf.inputs.map(i => i.name))
   wf.inputs.forEach((input, i) => {
-    put(`inputs.${i}.name`, nameError(input.name, 'an input name') ?? (repeatedInputs.has(i) ? 'Another input has this name.' : null))
+    put(`inputs.${i}.name`, nameError(input.name, t('wf.yaml.whatInputName')) ?? (repeatedInputs.has(i) ? t('wf.yaml.duplicateInput') : null))
     if (input.default === null) return
-    if (input.type === 'int' && intText(input.default) === null) put(`inputs.${i}.default`, 'The default must be a whole number.')
-    if (input.type === 'bool' && input.default !== 'true' && input.default !== 'false') put(`inputs.${i}.default`, 'The default must be true or false.')
+    if (input.type === 'int' && intText(input.default) === null) put(`inputs.${i}.default`, t('wf.yaml.defaultInt'))
+    if (input.type === 'bool' && input.default !== 'true' && input.default !== 'false') put(`inputs.${i}.default`, t('wf.yaml.defaultBool'))
   })
 
-  if (wf.steps.length === 0) put('steps', 'Add at least one step.')
+  if (wf.steps.length === 0) put('steps', t('wf.yaml.addOneStep'))
   const repeatedSteps = repeats(wf.steps.map(s => s.id))
   const skippable = skippableSteps(wf.steps)
   wf.steps.forEach((step, i) => {
     const at = `steps.${i}`
-    put(`${at}.id`, nameError(step.id, 'a step id') ?? (repeatedSteps.has(i) ? 'Another step has this id.' : null))
-    if (step.provider.trim() === '') put(`${at}.provider`, 'Pick a provider.')
-    if (step.agent.trim() === '') put(`${at}.agent`, 'Pick an agent profile.')
-    if (step.prompt.trim() === '') put(`${at}.prompt`, 'Write a prompt.')
-    if (step.retries.trim() !== '' && retriesText(step.retries) === null) put(`${at}.retries`, 'Use a whole number, 0 or more.')
+    put(`${at}.id`, nameError(step.id, t('wf.yaml.whatStepId')) ?? (repeatedSteps.has(i) ? t('wf.yaml.duplicateStepId') : null))
+    if (step.provider.trim() === '') put(`${at}.provider`, t('wf.yaml.pickProvider'))
+    if (step.agent.trim() === '') put(`${at}.agent`, t('wf.yaml.pickAgent'))
+    if (step.prompt.trim() === '') put(`${at}.prompt`, t('wf.yaml.writePrompt'))
+    if (step.retries.trim() !== '' && retriesText(step.retries) === null) put(`${at}.retries`, t('wf.yaml.retriesMin'))
 
-    if (writtenParams(step).length > MAX_PARAMS) put(`${at}.params`, `A step can have at most ${MAX_PARAMS} params.`)
+    if (writtenParams(step).length > MAX_PARAMS) put(`${at}.params`, t('wf.yaml.maxParams', { max: MAX_PARAMS }))
     const declared = step.declared.status === 'ready' ? step.declared : null
     declared?.params.forEach((param, k) => put(`${at}.declared.${k}`, declaredValueError(param, declared.values[k] ?? '')))
     const declaredNames = new Set(declared?.params.map(p => p.name) ?? [])
@@ -1145,23 +1162,23 @@ export function validateBuilder(wf: BuilderWorkflow): BuilderErrors {
     step.params.forEach((param, j) => {
       const key =
         param.key === ''
-          ? 'Enter a param name, or remove this row.'
+          ? t('wf.yaml.enterParamName')
           : !PARAM_KEY_RE.test(param.key)
-            ? 'Start with a letter, then use up to 63 letters, digits, "_", "." or "-".'
+            ? t('wf.yaml.paramKeyRule')
             : declaredNames.has(param.key)
-              ? 'The profile declares this param. Set it in its row above.'
+              ? t('wf.yaml.paramDeclared')
               : repeatedParams.has(j)
-                ? 'Another param has this name.'
+                ? t('wf.yaml.duplicateParam')
                 : null
       put(`${at}.params.${j}.key`, key)
       put(`${at}.params.${j}.value`, paramValueError(param.value))
     })
 
-    if (step.answer.length > MAX_ANSWER_FIELDS) put(`${at}.answer`, `A step can return at most ${MAX_ANSWER_FIELDS} fields.`)
+    if (step.answer.length > MAX_ANSWER_FIELDS) put(`${at}.answer`, t('wf.yaml.maxAnswerFields', { max: MAX_ANSWER_FIELDS }))
     const repeatedFields = repeats(step.answer.map(f => f.name))
     step.answer.forEach((field, j) => {
       const nameMessage =
-        field.name === '' ? 'Enter a name, or remove this row.' : !NAME_RE.test(field.name) ? NAME_HINT : repeatedFields.has(j) ? 'Another field has this name.' : null
+        field.name === '' ? t('wf.yaml.enterFieldName') : !NAME_RE.test(field.name) ? t('wf.yaml.nameHint') : repeatedFields.has(j) ? t('wf.yaml.duplicateField') : null
       put(`${at}.answer.${j}.name`, nameMessage)
       put(`${at}.answer.${j}.allowed`, allowedError(field))
     })
@@ -1180,8 +1197,8 @@ export function validateBuilder(wf: BuilderWorkflow): BuilderErrors {
  */
 function targetError(steps: BuilderStep[], index: number, to: string): string | null {
   const at = steps.findIndex(s => s.id === to)
-  if (at < 0) return 'No step has this id. Pick another.'
-  if (at <= index) return 'Pick a step below this one.'
+  if (at < 0) return t('wf.yaml.noStepId')
+  if (at <= index) return t('wf.yaml.pickStepBelow')
   return null
 }
 
@@ -1195,16 +1212,16 @@ function nextErrors(steps: BuilderStep[], index: number, skippable: ReadonlySet<
   const next = steps[index].next
   if (next.kind === 'end') return {}
   if (next.kind === 'step') {
-    if (next.to === '') return { next: 'Pick a step, or end the run.' }
+    if (next.to === '') return { next: t('wf.yaml.pickStepOrEnd') }
     const message = targetError(steps, index, next.to)
     return message ? { next: message } : {}
   }
   const out: Record<string, string> = {}
-  if (next.cases.length === 0) return { next: 'Add a case, or choose another Then.' }
-  if (steps[index].condition) out.next = 'A step that decides cannot also have a "Run this step" condition.'
+  if (next.cases.length === 0) return { next: t('wf.yaml.addCaseOrOther') }
+  if (steps[index].condition) out.next = t('wf.yaml.decideWithCondition')
   next.cases.forEach((c, j) => {
     if (c.condition === null) {
-      if (j !== next.cases.length - 1) out[`next.${j}.field`] = 'Otherwise must be the last case.'
+      if (j !== next.cases.length - 1) out[`next.${j}.field`] = t('wf.yaml.otherwiseLast')
     } else {
       for (const [key, message] of Object.entries(conditionErrors(steps, index, c.condition, 'case'))) {
         out[`next.${j}.${key}`] = message
@@ -1217,7 +1234,7 @@ function nextErrors(steps: BuilderStep[], index: number, skippable: ReadonlySet<
   })
   if (!out.next) {
     const culprit = skippedReadBy(steps[index], skippable)
-    if (culprit) out.next = `This decision needs an Otherwise, because step '${culprit}' can be skipped.`
+    if (culprit) out.next = t('wf.yaml.needsOtherwise', { culprit })
   }
   return out
 }

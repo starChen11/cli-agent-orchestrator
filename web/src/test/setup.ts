@@ -1,6 +1,7 @@
 import { afterEach } from 'vitest'
 import '@testing-library/jest-dom'
 import type { TestingLibraryMatchers } from '@testing-library/jest-dom/matchers'
+import { useI18nStore } from '../i18n'
 
 // Vitest 5 reads custom matcher types only from its own `Matchers<R, T>`
 // interface. jest-dom still declares the Vitest 4 shape, so its matcher types
@@ -28,4 +29,6 @@ for (const name of ['WebGLRenderingContext', 'WebGL2RenderingContext']) {
 afterEach(() => {
   window.history.replaceState(null, '', '/')
   sessionStorage.clear()
+  localStorage.clear()
+  useI18nStore.getState().resetLocaleForTest()
 })

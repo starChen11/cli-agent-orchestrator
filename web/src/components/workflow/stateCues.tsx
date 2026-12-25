@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import type { DerivedStepState } from './derivedStepState'
 import { formatDuration } from './runView'
+import { t, useI18n } from '../../i18n'
 
 export interface StateCue {
   label: string
@@ -73,13 +74,19 @@ export const GAP_CUE: StateCue = {
 }
 
 export function stepCue(state: DerivedStepState): StateCue {
-  return STEP_STATE_CUES[state] ?? STEP_STATE_CUES.pending
+  const key = (state in STEP_STATE_CUES ? state : 'pending') as DerivedStepState
+  const base = STEP_STATE_CUES[key]
+  return {
+    ...base,
+    label: t(`wf.state.${key}.label`),
+    sr: t(`wf.state.${key}.sr`),
+  }
 }
 
 /** Map a run-level state string to a step cue (shared taxonomy; safe fallback). */
 export function runCue(state: string): StateCue {
   const key = (state || '').toLowerCase() as DerivedStepState
-  return STEP_STATE_CUES[key] ?? STEP_STATE_CUES.pending
+  return stepCue(key)
 }
 
 /**
@@ -109,6 +116,7 @@ export function useNow(enabled = true, intervalMs = 1000): number {
  * second. Only this element re-renders on each tick.
  */
 export function Elapsed({ since }: { since: number }) {
+  useI18n()
   const now = useNow()
   return <span className="tabular-nums">{formatDuration((now - since) / 1000)}</span>
 }

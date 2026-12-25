@@ -10,6 +10,7 @@ import { useStore } from '../../store'
 import type { DerivedStepState } from './derivedStepState'
 import { useNow } from './stateCues'
 import { agentInitials, agentTone, formatClock } from './runPage'
+import { useI18n } from '../../i18n'
 
 /** Chip colours for each derived state. Every chip also carries text, so colour is never the only cue. */
 export const CHIP_TONES: Record<DerivedStepState, string> = {
@@ -88,6 +89,7 @@ export interface SlideOverProps {
  * back to what opened it.
  */
 export function SlideOver({ title, onClose, children, testId }: SlideOverProps) {
+  const { t } = useI18n()
   useModalPresence()
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
@@ -137,7 +139,7 @@ export function SlideOver({ title, onClose, children, testId }: SlideOverProps) 
             ref={closeRef}
             type="button"
             onClick={onClose}
-            aria-label={`Close ${title}`}
+            aria-label={t('wf.runPageParts.closeSlideAria', { title })}
             className="ml-auto rounded-md p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white"
           >
             <X size={16} aria-hidden="true" />

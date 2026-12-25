@@ -64,6 +64,7 @@ import {
   type InputType,
   type StepPatch,
 } from './workflowYaml'
+import { t, useI18n } from '../../i18n'
 
 export type WorkflowBuilderProps = {
   onClose: () => void
@@ -87,20 +88,20 @@ export function describeSaveError(err: ApiError | undefined, mode: 'create' | 'e
   const details = Array.isArray(listed) ? listed.filter((d): d is string => typeof d === 'string') : []
   switch (err?.status) {
     case 400:
-      return { message: detail || 'The server refused this workflow.', details }
+      return { message: detail || t('wf.builder.saveRefused'), details }
     case 404:
-      return { message: detail || `No workflow named '${name}' exists any more.` }
+      return { message: detail || t('wf.upgrade.notFound', { name }) }
     case 409:
-      if (mode === 'create') return { message: `A workflow named '${name}' already exists. Choose another name.` }
+      if (mode === 'create') return { message: t('wf.builder.alreadyExists', { name }) }
       // An update 409 is a stale hash only when the server says the file changed
       // on disk (StaleSpecError's wording). Every other conflict is shown as the
       // server wrote it: a Python workflow, a cross-tier collision, or both
       // <name>.yaml and <name>.yml on disk. Matching the stale wording, and not
       // the other cases, keeps a name such as python-smoke from changing the result.
-      if (!detail || /has changed on disk since it was read/i.test(detail)) return { message: STALE_MESSAGE, stale: true }
+      if (!detail || /has changed on disk since it was read/i.test(detail)) return { message: t('wf.builder.stale'), stale: true }
       return { message: detail }
     default:
-      return { message: detail || err?.message || 'Failed to save the workflow.' }
+      return { message: detail || err?.message || t('wf.builder.saveFailed') }
   }
 }
 
@@ -150,17 +151,18 @@ export function yamlTopLevelName(source: string): string | null {
 
 /** The line under "Clone from": what the clone is doing, or what it copies. */
 function CopyStatus({ copy, copiedFrom }: { copy: CopyState; copiedFrom: string }) {
+  const { t } = useI18n()
   if (copy.status === 'loading') {
     return (
       <p className="mt-1 flex items-center gap-1.5 text-[11px] text-gray-500">
-        <Loader2 size={12} className="animate-spin" aria-hidden="true" /> Cloning {copy.source}...
+        <Loader2 size={12} className="animate-spin" aria-hidden="true" /> {t('wf.builder.cloning', { source: copy.source })}
       </p>
     )
   }
   if (copy.status === 'blocked') {
     return (
       <div role="alert" className="mt-1.5 rounded-lg border border-amber-700/50 bg-amber-950/30 p-2 text-xs text-amber-200">
-        <p>{copy.source} uses fields the builder cannot edit, so it cannot be cloned here:</p>
+        <p>{t('wf.builder.cloneBlocked', { source: copy.source })}</p>
         <ul className="mt-1 list-disc pl-5 font-mono">
           {copy.blocking.map(b => <li key={b}>{b}</li>)}
         </ul>
@@ -168,18 +170,18 @@ function CopyStatus({ copy, copiedFrom }: { copy: CopyState; copiedFrom: string 
     )
   }
   if (copy.status === 'error') {
-    return <p role="alert" className="mt-1 text-xs text-red-400">Could not clone {copy.source}: {copy.message}</p>
+    return <p role="alert" className="mt-1 text-xs text-red-400">{t('wf.builder.cloneError', { source: copy.source, message: copy.message })}</p>
   }
   if (copiedFrom) {
     return (
       <p className="mt-0.5 text-[11px] text-gray-500">
-        Cloned from {copiedFrom}. Saving creates a new workflow and leaves {copiedFrom} unchanged.
+        {t('wf.builder.clonedFrom', { source: copiedFrom })}
       </p>
     )
   }
   return (
     <p className="mt-0.5 text-[11px] text-gray-500">
-      Pick a workflow to copy its description, inputs and steps. Only YAML workflows are listed.
+      {t('wf.builder.cloneHint')}
     </p>
   )
 }
@@ -216,15 +218,16 @@ export const FUTURE_RUNS_NOTE =
  * too: resume reads the spec snapshot the run started with, not the file.
  */
 function FutureRunsNote() {
+  const { t } = useI18n()
   return (
     <div
       role="note"
-      aria-label="Changes apply to new runs only"
+      aria-label={t('wf.builder.futureRunsAria')}
       data-testid="builder-future-runs-note"
       className="mb-4 flex gap-2 rounded-xl border border-sky-800/60 bg-sky-950/30 p-3 text-xs text-sky-200"
     >
       <Info size={14} className="mt-0.5 shrink-0 text-sky-300" aria-hidden="true" />
-      <p>{FUTURE_RUNS_NOTE}</p>
+      <p>{t('wf.builder.futureRunsNote')}</p>
     </div>
   )
 }
@@ -237,33 +240,30 @@ function FutureRunsNote() {
  * is refused.
  */
 function YamlLimitsNote() {
+  const { t } = useI18n()
   return (
     <div
       role="note"
-      aria-label="What YAML workflows cannot do"
+      aria-label={t('wf.builder.limitsAria')}
       className="mb-4 flex gap-2 rounded-xl border border-gray-800 bg-gray-950/40 p-3 text-xs text-gray-300"
     >
       <Info size={14} className="mt-0.5 shrink-0 text-gray-400" aria-hidden="true" />
       <div className="min-w-0 space-y-1">
-        <p>
-          A YAML workflow runs a list of steps, one at a time. Each step says where the run goes after it: on to a
-          step below it, into a decision between paths, or to the end of the run. A step can run only when an earlier
-          step's answer matches a value. Workflows made here cannot:
-        </p>
+        <p>{t('wf.builder.limitsIntro')}</p>
         <ul className="list-disc space-y-0.5 pl-5">
-          <li>loop, or run steps in parallel</li>
-          <li>decide on more than one comparison, such as this and that</li>
-          <li>run assign or send_message steps, which are not built yet</li>
+          <li>{t('wf.builder.limitsLoop')}</li>
+          <li>{t('wf.builder.limitsMulti')}</li>
+          <li>{t('wf.builder.limitsReserved')}</li>
         </ul>
         <p>
-          For these, write a Python workflow. See the{' '}
+          {t('wf.builder.limitsOutroBefore')}
           <a
             href={WORKFLOW_DOCS_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="text-emerald-400 underline hover:text-emerald-300"
           >
-            workflow docs
+            {t('wf.builder.limitsDocsLink')}
           </a>
           .
         </p>
@@ -273,6 +273,7 @@ function YamlLimitsNote() {
 }
 
 export function WorkflowBuilder(props: WorkflowBuilderProps) {
+  const { t, locale } = useI18n()
   useModalPresence()
   const { onClose, onSaved } = props
   const editing = props.mode === 'edit'
@@ -385,7 +386,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
       })
       .catch((e: ApiError) => {
         if (!token.isCurrent()) return
-        setLoadError(e?.detail || e?.message || 'Failed to load the workflow')
+        setLoadError(e?.detail || e?.message || t('wf.builder.loadFailed'))
         setLoadState('error')
       })
   }, [editing, editName])
@@ -406,7 +407,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
   const yamlEdited = yamlDraft !== null
   const shownYaml = yamlDraft ?? yaml
   const [confirmDiscard, setConfirmDiscard] = useState(false)
-  const errors = useMemo(() => validateBuilder(wf), [wf])
+  const errors = useMemo(() => validateBuilder(wf), [wf, locale])
   const errorCount = Object.keys(errors).length
   const shown = attempted ? errors : {}
 
@@ -474,7 +475,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
       })
       .catch((e: ApiError) => {
         if (!token.isCurrent()) return
-        setCopy({ status: 'error', source, message: e?.detail || e?.message || 'Failed to load the workflow' })
+        setCopy({ status: 'error', source, message: e?.detail || e?.message || t('wf.builder.loadFailed') })
       })
   }
   // A blank form is replaced at once. Anything else asks first.
@@ -498,7 +499,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
       if (yamlRef.current === sent) setValidation(result)
     } catch (e: any) {
       if (yamlRef.current === sent) {
-        setValidation({ status: 'fail', errors: [e?.detail || e?.message || 'Validation request failed'] })
+        setValidation({ status: 'fail', errors: [e?.detail || e?.message || t('wf.builder.validationRequestFailed')] })
       }
     } finally {
       setValidating(false)
@@ -512,7 +513,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
     setSaveError(null)
     if (!yamlEdited && errorCount > 0) return
     if (editing && !expectedHash) {
-      setSaveError({ message: 'The server sent no content hash for this workflow, so it cannot be replaced safely. Reload it.', stale: true })
+      setSaveError({ message: t('wf.builder.noHash'), stale: true })
       return
     }
     const sent = shownYaml
@@ -526,12 +527,12 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
         check = await api.validateWorkflowSource(sent, 'yaml')
       } catch (e: any) {
         setValidation(null)
-        setSaveError({ message: `Not saved: the workflow could not be validated. ${e?.detail || e?.message || 'The request failed.'}` })
+        setSaveError({ message: t('wf.builder.notSavedValidationFailed', { message: e?.detail || e?.message || t('wf.builder.requestFailed') }) })
         return
       }
       if (yamlRef.current === sent) setValidation(check)
       if (check.status === 'fail') {
-        setSaveError({ message: 'Not saved: fix the validation errors first.' })
+        setSaveError({ message: t('wf.builder.notSavedFixErrors') })
         return
       }
       const result = editing
@@ -604,7 +605,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
       return next
     })
 
-  const title = editing ? `Edit workflow ${editName}` : 'New workflow'
+  const title = editing ? t('wf.builder.titleEditAria', { name: editName }) : t('wf.builder.titleNew')
   const ready = loadState === 'ready'
 
   return (
@@ -617,13 +618,13 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
             <Workflow size={18} className="text-emerald-400" aria-hidden="true" />
           </div>
           <h3 className="flex-1 text-base font-semibold text-white">
-            {editing ? <>Edit workflow <span className="font-mono">{editName}</span></> : 'New workflow'}
+            {editing ? <>{t('wf.builder.headingEdit')} <span className="font-mono">{editName}</span></> : t('wf.builder.titleNew')}
           </h3>
           <button
             type="button"
             onClick={saving ? undefined : onClose}
             disabled={saving}
-            aria-label="Close"
+            aria-label={t('wf.builder.closeAria')}
             className="rounded-sm p-1 text-gray-500 transition-colors hover:text-white disabled:opacity-50"
           >
             <X size={16} aria-hidden="true" />
@@ -632,21 +633,21 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
 
         <div className="flex-1 overflow-y-auto p-4">
           {loadState === 'loading' && (
-            <p className="flex items-center gap-2 text-sm text-gray-500"><Loader2 size={14} className="animate-spin" aria-hidden="true" /> Loading the workflow...</p>
+            <p className="flex items-center gap-2 text-sm text-gray-500"><Loader2 size={14} className="animate-spin" aria-hidden="true" /> {t('wf.builder.loading')}</p>
           )}
           {loadState === 'error' && (
             <div role="alert" className="space-y-2 rounded-lg border border-red-700/40 bg-red-900/20 p-3 text-sm text-red-300">
               <p>{loadError}</p>
-              <button type="button" onClick={load} className="rounded-lg border border-red-700/60 px-2 py-1 text-xs hover:bg-red-900/40">Try again</button>
+              <button type="button" onClick={load} className="rounded-lg border border-red-700/60 px-2 py-1 text-xs hover:bg-red-900/40">{t('wf.builder.tryAgain')}</button>
             </div>
           )}
           {loadState === 'blocked' && (
             <div role="alert" className="space-y-2 rounded-lg border border-amber-700/50 bg-amber-950/30 p-3 text-sm text-amber-200">
               <p>
-                The builder cannot edit this workflow without losing data. Edit the file directly
+                {t('wf.builder.blocked')}
                 {specPath ? <>: <code className="break-all font-mono text-amber-100">{specPath}</code></> : '.'}
               </p>
-              <p className="text-xs text-amber-300">Fields that block editing:</p>
+              <p className="text-xs text-amber-300">{t('wf.builder.blockingFields')}</p>
               <ul className="list-disc pl-5 font-mono text-xs">
                 {blocking.map(b => <li key={b}>{b}</li>)}
               </ul>
@@ -661,36 +662,36 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                 {yamlEdited && (
                   <div
                     role="note"
-                    aria-label="The form is paused"
+                    aria-label={t('wf.builder.formPausedAria')}
                     data-testid="builder-form-paused"
                     className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-700/50 bg-amber-950/30 p-3 text-xs text-amber-200"
                   >
                     <p className="min-w-0 flex-1">
-                      You edited the YAML by hand, so the form is paused. Validate and Save use the YAML as written.
+                      {t('wf.builder.formPaused')}
                     </p>
                     <button
                       type="button"
                       onClick={() => setConfirmDiscard(true)}
                       className="shrink-0 rounded-lg border border-amber-700/60 px-2 py-1 text-amber-100 hover:bg-amber-900/40"
                     >
-                      Discard YAML edits
+                      {t('wf.builder.discardYaml')}
                     </button>
                   </div>
                 )}
-                <fieldset disabled={yamlEdited} aria-label="Workflow form" className="min-w-0 space-y-4 disabled:opacity-50">
+                <fieldset disabled={yamlEdited} aria-label={t('wf.builder.formAria')} className="min-w-0 space-y-4 disabled:opacity-50">
                 <section className="space-y-2">
                   {!editing && copySources.length > 0 && (
                     <div data-testid="builder-clone-from">
                       <label className="block">
-                        <span className="text-xs text-gray-400">Clone from</span>
+                        <span className="text-xs text-gray-400">{t('wf.builder.cloneFrom')}</span>
                         <select
-                          aria-label="Clone from"
+                          aria-label={t('wf.builder.cloneFrom')}
                           value={copy.status === 'loading' ? copy.source : copiedFrom}
                           onChange={e => startFrom(e.target.value)}
                           disabled={saving}
                           className={`mt-1 ${selectClass(false)}`}
                         >
-                          <option value="">None</option>
+                          <option value="">{t('wf.builder.none')}</option>
                           {copySources.map(source => <option key={source} value={source}>{source}</option>)}
                         </select>
                       </label>
@@ -699,19 +700,19 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                   )}
                   {editing ? (
                     <div>
-                      <span className="text-xs text-gray-400">Name</span>
+                      <span className="text-xs text-gray-400">{t('wf.builder.name')}</span>
                       <p className="font-mono text-sm text-gray-100" data-testid="builder-fixed-name">{editName}</p>
-                      <p className="text-[11px] text-gray-500">The name is fixed when editing.</p>
+                      <p className="text-[11px] text-gray-500">{t('wf.builder.nameFixed')}</p>
                     </div>
                   ) : (
                     <label className="block">
-                      <span className="text-xs text-gray-400">Name</span>
+                      <span className="text-xs text-gray-400">{t('wf.builder.name')}</span>
                       <input
-                        aria-label="Workflow name"
+                        aria-label={t('wf.builder.nameAria')}
                         aria-invalid={!!shown.name}
                         value={name}
                         onChange={e => setName(e.target.value)}
-                        placeholder="for example nightly-smoke-check"
+                        placeholder={t('wf.builder.namePlaceholder')}
                         spellCheck={false}
                         className={`mt-1 font-mono ${fieldClass(!!shown.name)}`}
                       />
@@ -719,23 +720,21 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                     </label>
                   )}
                   <label className="block">
-                    <span className="text-xs text-gray-400">Description</span>
+                    <span className="text-xs text-gray-400">{t('wf.builder.description')}</span>
                     <input
-                      aria-label="Workflow description"
+                      aria-label={t('wf.builder.descriptionAria')}
                       value={description}
                       onChange={e => setDescription(e.target.value)}
-                      placeholder="What this workflow checks or does"
+                      placeholder={t('wf.builder.descriptionPlaceholder')}
                       className={`mt-1 ${fieldClass(false)}`}
                     />
                   </label>
                 </section>
 
                 <section className="space-y-2 rounded-xl border border-gray-800 p-3">
-                  <h4 className="text-sm font-semibold text-gray-300">Inputs</h4>
+                  <h4 className="text-sm font-semibold text-gray-300">{t('wf.builder.inputsHeading')}</h4>
                   <p className="text-[11px] text-gray-500">
-                    Values a run asks for. Use them in a prompt as {'{{workflow.inputs.NAME}}'}. Inputs and params are
-                    journaled in plaintext with every run, so do not enter secrets. Pass a name instead, such as an
-                    environment variable, and resolve the secret inside the step.
+                    {t('wf.builder.inputsHelp')}
                   </p>
                   {inputs.map((input, i) => {
                     const nameError = shown[`inputs.${i}.name`]
@@ -744,16 +743,16 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                       <div key={i}>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <input
-                            aria-label={`Workflow input ${i + 1} name`}
+                            aria-label={t('wf.builder.inputNameAria', { n: i + 1 })}
                             aria-invalid={!!nameError}
                             value={input.name}
                             onChange={e => setInput(i, { name: e.target.value })}
-                            placeholder="name"
+                            placeholder={t('wf.launcher.inputNamePlaceholder')}
                             spellCheck={false}
                             className={`font-mono ${fieldClass(!!nameError, 'w-36')}`}
                           />
                           <select
-                            aria-label={`Workflow input ${i + 1} type`}
+                            aria-label={t('wf.builder.inputTypeAria', { n: i + 1 })}
                             value={input.type}
                             onChange={e => setInputType(i, e.target.value as InputType)}
                             className={selectClass(false, 'w-24')}
@@ -763,39 +762,39 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                           <label className="inline-flex items-center gap-1 text-xs text-gray-300">
                             <input
                               type="checkbox"
-                              aria-label={`Workflow input ${i + 1} required`}
+                              aria-label={t('wf.builder.inputRequiredAria', { n: i + 1 })}
                               checked={input.required}
                               onChange={e => setInput(i, { required: e.target.checked })}
                             />
-                            required
+                            {t('wf.builder.required')}
                           </label>
                           {input.type === 'bool' ? (
                             <select
-                              aria-label={`Workflow input ${i + 1} default`}
+                              aria-label={t('wf.builder.inputDefaultAria', { n: i + 1 })}
                               aria-invalid={!!defaultError}
                               value={input.default ?? ''}
                               onChange={e => setInput(i, { default: e.target.value === '' ? null : e.target.value })}
                               className={selectClass(!!defaultError, 'w-32')}
                             >
-                              <option value="">no default</option>
+                              <option value="">{t('wf.builder.noDefault')}</option>
                               <option value="true">true</option>
                               <option value="false">false</option>
                             </select>
                           ) : (
                             <input
-                              aria-label={`Workflow input ${i + 1} default`}
+                              aria-label={t('wf.builder.inputDefaultAria', { n: i + 1 })}
                               aria-invalid={!!defaultError}
                               inputMode={input.type === 'int' ? 'numeric' : undefined}
                               value={input.default ?? ''}
                               onChange={e => setInput(i, { default: e.target.value === '' ? null : e.target.value })}
-                              placeholder={input.type === 'int' ? 'default, a whole number' : 'default (optional)'}
+                              placeholder={input.type === 'int' ? t('wf.builder.defaultIntPlaceholder') : t('wf.builder.defaultOptionalPlaceholder')}
                               className={fieldClass(!!defaultError, 'min-w-0 flex-1')}
                             />
                           )}
                           <button
                             type="button"
                             onClick={() => removeInput(i)}
-                            aria-label={`Remove workflow input ${i + 1}`}
+                            aria-label={t('wf.builder.removeInputAria', { n: i + 1 })}
                             className="p-1 text-gray-500 hover:text-red-400"
                           >
                             <X size={14} aria-hidden="true" />
@@ -811,25 +810,25 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                     onClick={addInput}
                     className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200"
                   >
-                    <Plus size={13} aria-hidden="true" /> Add input
+                    <Plus size={13} aria-hidden="true" /> {t('wf.builder.addInput')}
                   </button>
                 </section>
 
                 <section className="space-y-2">
-                  <h4 className="text-sm font-semibold text-gray-300">Steps</h4>
-                  <p className="text-[11px] text-gray-500">The orchestrator runs the steps in this order.</p>
+                  <h4 className="text-sm font-semibold text-gray-300">{t('wf.builder.stepsHeading')}</h4>
+                  <p className="text-[11px] text-gray-500">{t('wf.builder.stepsHelp')}</p>
                   <ol className="space-y-3">
                     {cards.map((card, i) => (
                       <li key={card.key} className="rounded-xl border border-gray-800 bg-gray-950/40 p-3" data-testid={`step-card-${i + 1}`}>
                         <div className="mb-2 flex items-center gap-2">
-                          <span className="text-sm font-semibold text-gray-200">Step {i + 1}</span>
+                          <span className="text-sm font-semibold text-gray-200">{t('wf.builder.stepHeading', { n: i + 1 })}</span>
                           <span className="truncate font-mono text-xs text-gray-500">{card.step.id}</span>
                           <div className="ml-auto flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => moveStep(i, -1)}
                               disabled={i === 0}
-                              aria-label={`Move step ${i + 1} up`}
+                              aria-label={t('wf.builder.moveUpAria', { n: i + 1 })}
                               className="rounded-sm p-1 text-gray-400 hover:bg-gray-800 hover:text-gray-200 disabled:opacity-30"
                             >
                               <ArrowUp size={14} aria-hidden="true" />
@@ -838,7 +837,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                               type="button"
                               onClick={() => moveStep(i, 1)}
                               disabled={i === cards.length - 1}
-                              aria-label={`Move step ${i + 1} down`}
+                              aria-label={t('wf.builder.moveDownAria', { n: i + 1 })}
                               className="rounded-sm p-1 text-gray-400 hover:bg-gray-800 hover:text-gray-200 disabled:opacity-30"
                             >
                               <ArrowDown size={14} aria-hidden="true" />
@@ -846,7 +845,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                             <button
                               type="button"
                               onClick={() => removeStep(card.key)}
-                              aria-label={`Remove step ${i + 1}`}
+                              aria-label={t('wf.builder.removeStepAria', { n: i + 1 })}
                               className="rounded-sm p-1 text-gray-400 hover:bg-gray-800 hover:text-red-400"
                             >
                               <Trash2 size={14} aria-hidden="true" />
@@ -872,7 +871,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                     onClick={addStep}
                     className="inline-flex items-center gap-1 rounded-lg border border-gray-700 px-2 py-1 text-xs text-gray-300 hover:bg-gray-800"
                   >
-                    <Plus size={13} aria-hidden="true" /> Add step
+                    <Plus size={13} aria-hidden="true" /> {t('wf.builder.addStep')}
                   </button>
                 </section>
                 </fieldset>
@@ -880,16 +879,16 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
 
               <aside className="min-w-0 space-y-3">
                 <section className="rounded-xl border border-gray-800 p-3">
-                  <h4 className="mb-2 text-sm font-semibold text-gray-300">Flow</h4>
+                  <h4 className="mb-2 text-sm font-semibold text-gray-300">{t('wf.builder.flowHeading')}</h4>
                   {/* The flow is drawn from the form, so it pauses with the form. */}
                   {yamlEdited && (
                     <p className="mb-2 text-[11px] text-amber-200" data-testid="flow-paused">
-                      Paused with the form, so it does not show your YAML edits.
+                      {t('wf.builder.flowPaused')}
                     </p>
                   )}
                   <div className={yamlEdited ? 'opacity-50' : undefined}>
                     <WorkflowFlow
-                      label="Flow preview"
+                      label={t('wf.builder.flowPreviewLabel')}
                       steps={wf.steps.map(s => ({
                         id: s.id,
                         call: s.call,
@@ -903,20 +902,18 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                 </section>
                 <section className="rounded-xl border border-gray-800 p-3">
                   <div className="mb-1 flex items-center gap-2">
-                    <h4 className="text-sm font-semibold text-gray-300">YAML</h4>
+                    <h4 className="text-sm font-semibold text-gray-300">{t('wf.builder.yamlHeading')}</h4>
                     {yamlEdited && (
                       <span className="rounded-sm bg-amber-900/40 px-1.5 py-0.5 text-[10px] font-medium text-amber-200" data-testid="yaml-edited">
-                        Edited by hand
+                        {t('wf.builder.yamlEditedBadge')}
                       </span>
                     )}
                   </div>
                   <p className="mb-2 text-[11px] text-gray-500">
-                    {yamlEdited
-                      ? 'Saved as written, comments included. Save validates it first.'
-                      : 'Edit the YAML here, or use the form. Save validates it first. When the form writes the YAML, comments in the file are not kept.'}
+                    {yamlEdited ? t('wf.builder.yamlEditedHelp') : t('wf.builder.yamlFormHelp')}
                   </p>
                   <textarea
-                    aria-label="Workflow YAML"
+                    aria-label={t('wf.builder.yamlAria')}
                     value={shownYaml}
                     // Typing the form's own YAML back exactly puts the form back in charge.
                     onChange={e => setYamlDraft(e.target.value === yaml ? null : e.target.value)}
@@ -934,7 +931,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                       onClick={() => setConfirmDiscard(true)}
                       className="mt-2 rounded-lg border border-gray-700 px-2 py-1 text-xs text-gray-300 hover:bg-gray-800"
                     >
-                      Discard YAML edits
+                      {t('wf.builder.discardYaml')}
                     </button>
                   )}
                 </section>
@@ -947,19 +944,21 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
           <div className="space-y-2 border-t border-gray-800 px-4 py-3 text-xs">
             {attempted && errorCount > 0 && !yamlEdited && (
               <p role="alert" className="text-red-300">
-                Fix the {errorCount === 1 ? 'problem' : `${errorCount} problems`} marked in the form first.
+                {errorCount === 1
+                  ? t('wf.builder.fixProblems.one')
+                  : t('wf.builder.fixProblems.other', { count: errorCount })}
               </p>
             )}
             {validation && (
               <div role="status" className={validation.status === 'fail' ? 'text-red-300' : validation.status === 'pass_reserved' || validation.status === 'upgrade_required' ? 'text-amber-200' : 'text-emerald-300'}>
                 <p className="font-medium">
                   {validation.status === 'fail'
-                    ? 'Validation failed.'
+                    ? t('wf.builder.validationFailed')
                     : validation.status === 'pass_reserved'
-                      ? 'Valid. It uses constructs that are not built yet, so it saves but a run is refused until they are built.'
+                      ? t('wf.builder.validReserved')
                       : validation.status === 'upgrade_required'
-                        ? 'Valid, but written in an older format. Upgrade it before it can run.'
-                        : 'Valid.'}
+                        ? t('wf.builder.validUpgrade')
+                        : t('wf.builder.valid')}
                 </p>
                 <div className="mt-1">
                   <ValidationFindings
@@ -983,7 +982,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                       onClick={load}
                       className="rounded-lg border border-red-700/60 px-2 py-0.5 hover:bg-red-900/40"
                     >
-                      Reload, discarding my changes
+                      {t('wf.builder.reloadDiscard')}
                     </button>
                   )}
                 </div>
@@ -999,7 +998,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
             disabled={saving}
             className="rounded-lg bg-gray-800 px-4 py-2 text-sm font-medium text-gray-300 transition-colors hover:bg-gray-700"
           >
-            Cancel
+            {t('wf.builder.cancel')}
           </button>
           <button
             type="button"
@@ -1008,7 +1007,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
             className="inline-flex items-center gap-2 rounded-lg border border-gray-700 px-4 py-2 text-sm text-gray-200 hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {validating ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ListChecks size={14} aria-hidden="true" />}
-            Validate
+            {t('wf.builder.validate')}
           </button>
           <button
             type="button"
@@ -1017,30 +1016,30 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
             className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-all hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Save size={14} aria-hidden="true" />}
-            {saving ? 'Saving...' : editing ? 'Save changes' : 'Create workflow'}
+            {saving ? t('wf.builder.saving') : editing ? t('wf.builder.saveChanges') : t('wf.builder.createWorkflow')}
           </button>
         </div>
       </div>
       <ConfirmModal
         open={pendingStart !== null}
-        title={pendingStart ? `Clone ${pendingStart}?` : 'Clear the form?'}
+        title={pendingStart ? t('wf.builder.confirmCloneTitle', { source: pendingStart }) : t('wf.builder.confirmClearTitle')}
         message={
           pendingStart
-            ? `The form fills with the description, inputs and steps of ${pendingStart}. This replaces everything in the form.`
-            : 'This clears everything in the form.'
+            ? t('wf.builder.confirmCloneMsg', { source: pendingStart })
+            : t('wf.builder.confirmClearMsg')
         }
-        confirmLabel="Replace"
-        cancelLabel="Keep editing"
+        confirmLabel={t('wf.builder.confirmReplace')}
+        cancelLabel={t('wf.builder.confirmKeepEditing')}
         variant="warning"
         onConfirm={() => { if (pendingStart !== null) applyStart(pendingStart) }}
         onCancel={() => setPendingStart(null)}
       />
       <ConfirmModal
         open={confirmDiscard}
-        title="Discard your YAML edits?"
-        message="The YAML goes back to what the form shows, and you can use the form again."
-        confirmLabel="Discard edits"
-        cancelLabel="Keep editing"
+        title={t('wf.builder.confirmDiscardTitle')}
+        message={t('wf.builder.confirmDiscardMsg')}
+        confirmLabel={t('wf.builder.confirmDiscard')}
+        cancelLabel={t('wf.builder.confirmKeepEditing')}
         variant="warning"
         onConfirm={() => { setYamlDraft(null); setConfirmDiscard(false) }}
         onCancel={() => setConfirmDiscard(false)}

@@ -4,6 +4,7 @@ import { api, AgentDirsSettings } from '../api'
 import { useStore } from '../store'
 import { FolderOpen, Plus, X, RefreshCw } from 'lucide-react'
 import { FolderBrowserModal, normalizeDirForCompare } from './FolderBrowserModal'
+import { useI18n } from '../i18n'
 
 /** A small on/off switch (GH #280). */
 function Toggle({ on, onClick, disabled, label }: {
@@ -12,6 +13,7 @@ function Toggle({ on, onClick, disabled, label }: {
   disabled?: boolean
   label: string
 }) {
+  const { t } = useI18n()
   return (
     <button
       type="button"
@@ -20,7 +22,7 @@ function Toggle({ on, onClick, disabled, label }: {
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      title={on ? 'Enabled — click to skip this directory' : 'Disabled — click to scan this directory'}
+      title={on ? t('settings.toggle.enabledTitle') : t('settings.toggle.disabledTitle')}
       className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
         on ? 'bg-emerald-600' : 'bg-gray-600'
       }`}
@@ -35,6 +37,7 @@ function Toggle({ on, onClick, disabled, label }: {
 }
 
 export function SettingsPanel() {
+  const { locale, setLocale, t } = useI18n()
   const [settings, setSettings] = useState<AgentDirsSettings | null>(null)
   const [newDir, setNewDir] = useState('')
   const [browseOpen, setBrowseOpen] = useState(false)
@@ -54,22 +57,22 @@ export function SettingsPanel() {
   const saveToken = () => {
     if (!tokenInput.trim()) return
     if (!setToken(tokenInput)) {
-      showSnackbar({ type: 'error', message: 'Could not store the access token in this tab (storage unavailable)' })
+      showSnackbar({ type: 'error', message: t('settings.token.storeFailed') })
       return
     }
     setTokenInput('')
     setHasToken(true)
-    showSnackbar({ type: 'success', message: 'Access token set for this tab' })
+    showSnackbar({ type: 'success', message: t('settings.token.saved') })
     load()
     refreshProfiles()
   }
   const clearToken = () => {
     if (!setToken(null)) {
-      showSnackbar({ type: 'error', message: 'Could not clear the access token (storage unavailable)' })
+      showSnackbar({ type: 'error', message: t('settings.token.clearFailed') })
       return
     }
     setHasToken(false)
-    showSnackbar({ type: 'info', message: 'Access token cleared' })
+    showSnackbar({ type: 'info', message: t('settings.token.cleared') })
     load()
     refreshProfiles()
   }
@@ -78,7 +81,7 @@ export function SettingsPanel() {
     try {
       setSettings(await api.getAgentDirs())
     } catch {
-      showSnackbar({ type: 'error', message: 'Failed to load settings' })
+      showSnackbar({ type: 'error', message: t('settings.loadFailed') })
     }
   }
 
@@ -111,7 +114,7 @@ export function SettingsPanel() {
       refreshProfiles()
       return true
     } catch (e: any) {
-      showSnackbar({ type: 'error', message: e.message || 'Failed to update' })
+      showSnackbar({ type: 'error', message: e.message || t('settings.updateFailed') })
       await load()
       return false
     } finally {
@@ -120,17 +123,56 @@ export function SettingsPanel() {
     }
   }
 
+  const languageCard = (
+    <div className="bg-gray-800/60 border border-gray-700/50 rounded-xl p-5" data-testid="language-settings-card">
+      <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-wide mb-2">
+        {t('settings.language.title')}
+      </h3>
+      <p className="text-xs text-gray-500 mb-4">
+        {t('settings.language.desc')}
+      </p>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => setLocale('zh-CN')}
+          aria-pressed={locale === 'zh-CN'}
+          data-testid="language-option-zh-CN"
+          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+            locale === 'zh-CN'
+              ? 'bg-emerald-600 text-white'
+              : 'bg-gray-700 hover:bg-gray-600 text-gray-200'
+          }`}
+        >
+          {t('settings.language.zhCN')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setLocale('en')}
+          aria-pressed={locale === 'en'}
+          data-testid="language-option-en"
+          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+            locale === 'en'
+              ? 'bg-emerald-600 text-white'
+              : 'bg-gray-700 hover:bg-gray-600 text-gray-200'
+          }`}
+        >
+          {t('settings.language.en')}
+        </button>
+      </div>
+    </div>
+  )
+
   const tokenCard = (
     <div className="bg-gray-800/60 border border-gray-700/50 rounded-xl p-5" data-testid="access-token-card">
       <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-wide mb-4">
-        Server Access Token
+        {t('settings.token.title')}
       </h3>
       <p className="text-xs text-gray-500 mb-4">
-        Only needed when the cao-server runs with authentication. The token is sent as{' '}
-        <code className="text-gray-400">Authorization: Bearer</code> on every request and on the
-        terminal WebSocket handshake. It is kept for this browser tab only (sessionStorage) and
-        discarded when the tab closes. You can also open the UI as{' '}
-        <code className="text-gray-400">/#token=…</code> to set it.
+        {t('settings.token.descBefore')}
+        <code className="text-gray-400">Authorization: Bearer</code>
+        {t('settings.token.descMid')}
+        <code className="text-gray-400">/#token=…</code>
+        {t('settings.token.descAfter')}
       </p>
       <div className="flex gap-2">
         <input
@@ -138,7 +180,7 @@ export function SettingsPanel() {
           value={tokenInput}
           onChange={e => setTokenInput(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && saveToken()}
-          placeholder={hasToken ? 'Token set for this tab' : 'Paste the server token'}
+          placeholder={hasToken ? t('settings.token.placeholderSet') : t('settings.token.placeholderEmpty')}
           autoComplete="off"
           data-testid="access-token-input"
           className="flex-1 bg-gray-900 border border-gray-700 text-gray-200 text-sm rounded-lg px-3 py-2.5 font-mono focus:border-emerald-500 focus:outline-hidden"
@@ -149,7 +191,7 @@ export function SettingsPanel() {
           data-testid="access-token-save"
           className="flex items-center gap-1.5 bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-white text-sm px-4 py-2.5 rounded-lg transition-colors"
         >
-          Save
+          {t('common.save')}
         </button>
         <button
           onClick={clearToken}
@@ -157,11 +199,11 @@ export function SettingsPanel() {
           data-testid="access-token-clear"
           className="flex items-center gap-1.5 bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-white text-sm px-4 py-2.5 rounded-lg transition-colors"
         >
-          Clear
+          {t('common.clear')}
         </button>
       </div>
       <p className="text-xs text-gray-500 mt-3" data-testid="access-token-state">
-        {hasToken ? 'A token is set for this tab.' : 'No token set; requests are sent without a bearer.'}
+        {hasToken ? t('settings.token.stateSet') : t('settings.token.stateEmpty')}
       </p>
     </div>
   )
@@ -169,11 +211,12 @@ export function SettingsPanel() {
   if (!settings) {
     return (
       <div className="space-y-6">
+        {languageCard}
         {tokenCard}
         <div className="text-gray-500 text-sm py-8 text-center" data-testid="settings-loading">
           {hasToken
-            ? 'Loading settings...'
-            : 'Loading settings... If this server requires authentication, set the access token above.'}
+            ? t('settings.loading')
+            : t('settings.loadingAuth')}
         </div>
       </div>
     )
@@ -193,7 +236,7 @@ export function SettingsPanel() {
     }
     apply(
       { disabled_dirs: Array.from(next) },
-      next.has(dir) ? 'Directory disabled' : 'Directory enabled',
+      next.has(dir) ? t('settings.dir.disabled') : t('settings.dir.enabled'),
     )
   }
 
@@ -202,11 +245,11 @@ export function SettingsPanel() {
     if (!trimmed || busyRef.current) return
     const normalizedTarget = normalizeDirForCompare(trimmed)
     if ([...defaultDirs, ...extraDirs].some(d => normalizeDirForCompare(d) === normalizedTarget)) {
-      showSnackbar({ type: 'info', message: 'Directory is already in the list' })
+      showSnackbar({ type: 'info', message: t('settings.dir.alreadyExists') })
       return
     }
     setNewDir(trimmed)
-    const ok = await apply({ extra_dirs: [...settings.extra_dirs, trimmed] }, 'Directory added')
+    const ok = await apply({ extra_dirs: [...settings.extra_dirs, trimmed] }, t('settings.dir.added'))
     if (ok) setNewDir(curr => (curr === trimmed ? '' : curr))
   }
 
@@ -220,7 +263,7 @@ export function SettingsPanel() {
         extra_dirs: settings.extra_dirs.filter(d => d !== dir),
         disabled_dirs: (settings.disabled_dirs ?? []).filter(d => d !== dir),
       },
-      'Directory removed',
+      t('settings.dir.removed'),
     )
   }
 
@@ -237,16 +280,16 @@ export function SettingsPanel() {
         <FolderOpen size={14} className={off ? 'text-gray-500 shrink-0' : 'text-emerald-500 shrink-0'} />
         <span className="text-sm text-gray-300 font-mono flex-1 truncate" title={dir}>{dir}</span>
         {isDefault && (
-          <span className="text-[10px] uppercase tracking-wide text-gray-500 shrink-0">default</span>
+          <span className="text-[10px] uppercase tracking-wide text-gray-500 shrink-0">{t('settings.dir.defaultBadge')}</span>
         )}
-        <Toggle on={!off} onClick={() => toggle(dir)} disabled={busy} label={`Enable ${dir}`} />
+        <Toggle on={!off} onClick={() => toggle(dir)} disabled={busy} label={t('settings.dir.enableAria', { dir })} />
         {!isDefault && (
           <button
             onClick={() => removeDir(dir)}
             disabled={busy}
             className="text-gray-500 hover:text-red-400 transition-colors shrink-0 disabled:opacity-40"
-            title="Remove directory"
-            aria-label={`Remove ${dir}`}
+            title={t('settings.dir.removeTitle')}
+            aria-label={t('settings.dir.removeAria', { dir })}
           >
             <X size={14} />
           </button>
@@ -260,35 +303,34 @@ export function SettingsPanel() {
       <div className="bg-gray-800/60 border border-gray-700/50 rounded-xl p-5">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-wide">
-            Agent Profile Directories
+            {t('settings.dirs.title')}
           </h3>
           {profileCount !== null && (
             <span className="text-xs text-gray-500" data-testid="profile-count">
-              {profileCount} profiles discovered
+              {t('settings.dirs.discovered', { count: profileCount })}
             </span>
           )}
         </div>
         <p className="text-xs text-gray-500 mb-4">
-          CAO scans these directories for agent profile <code className="text-gray-400">.md</code> files.
-          Toggle a directory off to skip it during scanning without removing it — e.g. to park
-          experimental copies, or to swap between two directories of same-named agents (say, wired to
-          different providers). Built-in defaults can be disabled but not removed.
+          {t('settings.dirs.descBefore')}
+          <code className="text-gray-400">.md</code>
+          {t('settings.dirs.descAfter')}
         </p>
 
         {defaultDirs.length > 0 && (
           <>
-            <div className="text-[10px] uppercase tracking-wide text-gray-500 mb-2">Built-in</div>
+            <div className="text-[10px] uppercase tracking-wide text-gray-500 mb-2">{t('settings.dirs.builtIn')}</div>
             <div className="space-y-2 mb-4">{defaultDirs.map(d => row(d, true))}</div>
           </>
         )}
 
-        <div className="text-[10px] uppercase tracking-wide text-gray-500 mb-2">Custom</div>
+        <div className="text-[10px] uppercase tracking-wide text-gray-500 mb-2">{t('settings.dirs.custom')}</div>
         {extraDirs.length > 0 ? (
           <div className="space-y-2 mb-4">{extraDirs.map(d => row(d, false))}</div>
         ) : (
           <div className="text-center py-5 mb-4 bg-gray-900/30 border border-dashed border-gray-700 rounded-lg">
-            <p className="text-gray-500 text-sm">No custom directories.</p>
-            <p className="text-gray-600 text-xs mt-1">Add one below to discover more agent profiles.</p>
+            <p className="text-gray-500 text-sm">{t('settings.dirs.noCustom')}</p>
+            <p className="text-gray-600 text-xs mt-1">{t('settings.dirs.noCustomHint')}</p>
           </div>
         )}
 
@@ -298,7 +340,7 @@ export function SettingsPanel() {
             value={newDir}
             onChange={e => setNewDir(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && addDir()}
-            placeholder="/path/to/agent-profiles"
+            placeholder={t('settings.dirs.placeholder')}
             className="flex-1 bg-gray-900 border border-gray-700 text-gray-200 text-sm rounded-lg px-3 py-2.5 font-mono focus:border-emerald-500 focus:outline-hidden"
           />
           <button
@@ -308,33 +350,34 @@ export function SettingsPanel() {
             data-testid="browse-dirs-button"
             className="flex items-center gap-1.5 bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-white text-sm px-4 py-2.5 rounded-lg transition-colors"
           >
-            <FolderOpen size={14} /> Browse…
+            <FolderOpen size={14} /> {t('settings.dirs.browse')}
           </button>
           <button
             onClick={addDir}
             disabled={!newDir.trim() || busy}
             className="flex items-center gap-1.5 bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-white text-sm px-4 py-2.5 rounded-lg transition-colors"
           >
-            <Plus size={14} /> Add
+            <Plus size={14} /> {t('settings.dirs.add')}
           </button>
         </div>
 
         {dupCount > 0 && (
           <p className="text-xs text-amber-400/80 mt-4" data-testid="dup-note">
-            {dupCount} profile name{dupCount === 1 ? '' : 's'} defined in more than one enabled
-            directory — the first-scanned one wins. Disable a directory to change which is active.
+            {t(dupCount === 1 ? 'settings.dirs.dupNote.one' : 'settings.dirs.dupNote.other', { count: dupCount })}
           </p>
         )}
       </div>
+
+      {languageCard}
 
       {tokenCard}
 
       <div className="flex items-center gap-3">
         <button
-          onClick={() => { refreshProfiles(); showSnackbar({ type: 'info', message: 'Refreshing profiles...' }) }}
+          onClick={() => { refreshProfiles(); showSnackbar({ type: 'info', message: t('settings.refreshingProfiles') }) }}
           className="flex items-center gap-2 bg-gray-700 hover:bg-gray-600 text-white text-sm px-4 py-2.5 rounded-lg transition-colors"
         >
-          <RefreshCw size={14} /> Refresh Profiles
+          <RefreshCw size={14} /> {t('settings.refreshProfiles')}
         </button>
       </div>
 

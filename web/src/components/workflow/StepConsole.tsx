@@ -24,14 +24,15 @@ import { StepOutput } from './StepOutput'
 import { isReservedCall } from './workflowYaml'
 import { eventsText, stepOutputText, stepParamsText, type LabelledEvent, type RailStep } from './runPage'
 import { AgentAvatar, CHIP_TONES, ClockSince, copyText } from './runPageParts'
+import { useI18n, type MessageKey } from '../../i18n'
 
 export type ConsoleTab = 'terminal' | 'output' | 'params' | 'events'
 
-const TABS: { id: ConsoleTab; label: string }[] = [
-  { id: 'terminal', label: 'Terminal' },
-  { id: 'output', label: 'Output' },
-  { id: 'params', label: 'Params' },
-  { id: 'events', label: 'Events' },
+const TABS: { id: ConsoleTab; labelKey: MessageKey }[] = [
+  { id: 'terminal', labelKey: 'wf.console.tab.terminal' },
+  { id: 'output', labelKey: 'wf.console.tab.output' },
+  { id: 'params', labelKey: 'wf.console.tab.params' },
+  { id: 'events', labelKey: 'wf.console.tab.events' },
 ]
 
 /** Whether the workflow spec could be read for the Params tab. */
@@ -49,6 +50,7 @@ export interface StepConsoleProps {
 }
 
 export function StepConsole({ runId, step, terminalId, runEnded, specStatus, events }: StepConsoleProps) {
+  const { t } = useI18n()
   const uid = useId()
   const [tab, setTab] = useState<ConsoleTab>(() => (step.activity === 'running' ? 'terminal' : 'output'))
   const tabRefs = useRef<Partial<Record<ConsoleTab, HTMLButtonElement | null>>>({})
@@ -90,49 +92,50 @@ export function StepConsole({ runId, step, terminalId, runEnded, specStatus, eve
           : events.length > 0
             ? eventsText(events)
             : null
-  const tabLabel = TABS.find(t => t.id === tab)?.label ?? ''
+  const tabItem = TABS.find(item => item.id === tab)
+  const tabLabel = tabItem ? t(tabItem.labelKey) : ''
   const doCopy = async () => {
     if (!copyValue) return
     setCopied((await copyText(copyValue)) ? 'copied' : 'failed')
   }
 
   return (
-    <section aria-label={`Step ${step.id}`} className="flex min-h-0 flex-1 flex-col gap-3" data-testid="step-console">
+    <section aria-label={t('wf.console.stepAria', { id: step.id })} className="flex min-h-0 flex-1 flex-col gap-3" data-testid="step-console">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <AgentAvatar agent={step.agent} large />
         <h2 className="truncate text-base font-semibold text-white">{step.id}</h2>
         <ConsoleStateChip step={step} runEnded={runEnded} />
         <div
           role="tablist"
-          aria-label={`Step ${step.id}`}
+          aria-label={t('wf.console.stepAria', { id: step.id })}
           className="ml-1 inline-flex rounded-[9px] border border-gray-800 bg-[#0f151d] p-[3px]"
         >
-          {TABS.map(t => (
+          {TABS.map(tabEntry => (
             <button
-              key={t.id}
+              key={tabEntry.id}
               ref={el => {
-                tabRefs.current[t.id] = el
+                tabRefs.current[tabEntry.id] = el
               }}
               type="button"
               role="tab"
-              id={`${uid}-tab-${t.id}`}
-              aria-selected={tab === t.id}
-              aria-controls={`${uid}-panel-${t.id}`}
-              tabIndex={tab === t.id ? 0 : -1}
-              onClick={() => select(t.id, false)}
+              id={`${uid}-tab-${tabEntry.id}`}
+              aria-selected={tab === tabEntry.id}
+              aria-controls={`${uid}-panel-${tabEntry.id}`}
+              tabIndex={tab === tabEntry.id ? 0 : -1}
+              onClick={() => select(tabEntry.id, false)}
               onKeyDown={onTabKey}
               className={`inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1 text-[12.5px] font-medium transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                tab === t.id ? 'bg-[#18212d] text-white' : 'text-gray-400 hover:text-gray-200'
+                tab === tabEntry.id ? 'bg-[#18212d] text-white' : 'text-gray-400 hover:text-gray-200'
               }`}
             >
-              {t.id === 'terminal' && step.activity === 'running' && (
+              {tabEntry.id === 'terminal' && step.activity === 'running' && (
                 <span
                   aria-hidden="true"
                   data-testid="console-live-dot"
                   className="size-[7px] rounded-full bg-emerald-400 shadow-[0_0_0_3px_rgba(52,211,153,0.15)]"
                 />
               )}
-              {t.label}
+              {t(tabEntry.labelKey)}
             </button>
           ))}
         </div>
@@ -140,14 +143,14 @@ export function StepConsole({ runId, step, terminalId, runEnded, specStatus, eve
           type="button"
           onClick={doCopy}
           disabled={!copyValue}
-          title={copyValue ? `Copy the ${tabLabel} text` : `Nothing to copy on the ${tabLabel} tab`}
+          title={copyValue ? t('wf.console.copyTitle', { tab: tabLabel }) : t('wf.console.nothingToCopyTitle', { tab: tabLabel })}
           className="ml-auto inline-flex h-7 items-center gap-1.5 rounded-lg border border-gray-700 bg-[#131b25] px-2.5 text-xs font-medium text-gray-200 hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {copied === 'copied' ? <CopyCheck size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-          {copied === 'copied' ? 'Copied' : copied === 'failed' ? 'Copy failed' : 'Copy'}
+          {copied === 'copied' ? t('wf.console.copied') : copied === 'failed' ? t('wf.console.copyFailed') : t('wf.console.copy')}
         </button>
         <span aria-live="polite" className="sr-only" data-testid="console-copy-status">
-          {copied === 'copied' ? `Copied the ${tabLabel} text` : copied === 'failed' ? 'Copy failed' : ''}
+          {copied === 'copied' ? t('wf.console.copiedSr', { tab: tabLabel }) : copied === 'failed' ? t('wf.console.copyFailed') : ''}
         </span>
       </header>
       <div
@@ -181,6 +184,7 @@ export function StepConsole({ runId, step, terminalId, runEnded, specStatus, eve
 }
 
 function ConsoleStateChip({ step, runEnded }: { step: RailStep; runEnded: boolean }) {
+  const { t } = useI18n()
   const key = flowStateKey(step.state)
   const { cue, text } = flowStateView(step.state)
   const running = step.activity === 'running'
@@ -194,11 +198,11 @@ function ConsoleStateChip({ step, runEnded }: { step: RailStep; runEnded: boolea
       text
     )
   } else if (step.activity === 'pending') {
-    label = runEnded ? 'Not run' : 'Waiting'
+    label = runEnded ? t('wf.console.notRun') : t('wf.console.waiting')
   } else if (step.seconds != null && key === 'completed') {
-    label = `${text} in ${formatDuration(step.seconds)}`
+    label = t('wf.console.stateCompletedIn', { text, duration: formatDuration(step.seconds) })
   } else if (step.seconds != null && key === 'failed') {
-    label = `${text} after ${formatDuration(step.seconds)}`
+    label = t('wf.console.stateFailedAfter', { text, duration: formatDuration(step.seconds) })
   } else {
     label = text
   }
@@ -223,37 +227,38 @@ function Note({ children }: { children: React.ReactNode }) {
 }
 
 function ParamsView({ step, specStatus }: { step: RailStep; specStatus: SpecStatus }) {
+  const { t } = useI18n()
   const spec = step.spec
   if (!spec) {
-    if (specStatus === 'loading') return <Note>Reading the workflow file...</Note>
+    if (specStatus === 'loading') return <Note>{t('wf.console.paramsLoading')}</Note>
     if (specStatus === 'script') {
-      return <Note>This is a Python workflow, so its steps have no params in a workflow file.</Note>
+      return <Note>{t('wf.console.paramsScript')}</Note>
     }
     if (specStatus === 'unavailable') {
-      return <Note>The workflow file could not be read, so this step&apos;s params are not shown.</Note>
+      return <Note>{t('wf.console.paramsUnavailable')}</Note>
     }
-    return <Note>This step is not in the current workflow file.</Note>
+    return <Note>{t('wf.console.paramsMissing')}</Note>
   }
   const call = spec.call ?? 'handoff'
   const params = Object.entries(spec.params ?? {})
   return (
     <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-gray-800 bg-[#0f151d] p-4" data-testid="step-params">
       <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
-        <dt className="text-gray-500">Agent</dt>
+        <dt className="text-gray-500">{t('wf.console.paramsAgent')}</dt>
         <dd className="break-all font-mono text-gray-200">{spec.agent}</dd>
-        <dt className="text-gray-500">Provider</dt>
+        <dt className="text-gray-500">{t('wf.console.paramsProvider')}</dt>
         <dd className="break-all font-mono text-gray-200">{spec.provider}</dd>
-        <dt className="text-gray-500">Call type</dt>
+        <dt className="text-gray-500">{t('wf.console.paramsCallType')}</dt>
         <dd className="font-mono text-gray-200">
           {call}
-          {isReservedCall(call) && <span className="ml-2 font-sans text-xs text-amber-300">not built yet</span>}
+          {isReservedCall(call) && <span className="ml-2 font-sans text-xs text-amber-300">{t('wf.console.notBuiltYet')}</span>}
         </dd>
       </dl>
-      <h3 className="mt-5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Params</h3>
+      <h3 className="mt-5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">{t('wf.console.paramsHeading')}</h3>
       {params.length === 0 ? (
-        <p className="mt-2 text-sm text-gray-400">This step has no params.</p>
+        <p className="mt-2 text-sm text-gray-400">{t('wf.console.paramsEmpty')}</p>
       ) : (
-        <table className="mt-2 w-full text-sm" aria-label={`Params of step ${step.id}`}>
+        <table className="mt-2 w-full text-sm" aria-label={t('wf.console.paramsTableAria', { id: step.id })}>
           <tbody>
             {params.map(([name, value]) => (
               <tr key={name} className="border-t border-gray-800/70 first:border-t-0">
@@ -265,17 +270,18 @@ function ParamsView({ step, specStatus }: { step: RailStep; specStatus: SpecStat
         </table>
       )}
       <p className="mt-5 text-xs text-gray-500" data-testid="step-params-source">
-        From the current workflow file. This run may have started from an earlier version of it.
+        {t('wf.console.paramsSourceNote')}
       </p>
     </div>
   )
 }
 
 function EventsView({ stepId, rows }: { stepId: string; rows: LabelledEvent[] }) {
-  if (rows.length === 0) return <Note>No events for this step yet.</Note>
+  const { t } = useI18n()
+  if (rows.length === 0) return <Note>{t('wf.console.eventsEmpty')}</Note>
   return (
     <ol
-      aria-label={`Events of step ${stepId}`}
+      aria-label={t('wf.console.eventsAria', { id: stepId })}
       className="min-h-0 flex-1 divide-y divide-gray-800/70 overflow-auto rounded-xl border border-gray-800 bg-[#0f151d]"
     >
       {rows.map(row => {

@@ -21,6 +21,7 @@ import { flowStateKey, flowStateView } from './WorkflowFlow'
 import { formatDuration, eventTimeMs } from './runView'
 import { answerPreview, firstLine, formatRunStart, type RailStep, type RunPick, type StepProgress } from './runPage'
 import { AgentAvatar, CHIP_TONES, ClockSince } from './runPageParts'
+import { useI18n, type MessageKey } from '../../i18n'
 
 const LINE: Record<DerivedStepState, string> = {
   completed: 'bg-emerald-500/70',
@@ -32,12 +33,12 @@ const LINE: Record<DerivedStepState, string> = {
   pending: 'bg-gray-700',
 }
 
-const SKIP_REASONS: Record<string, string> = {
-  cancelled: 'Stopped when the run was cancelled.',
-  upstream_halt: 'Skipped because an earlier step stopped the run.',
-  condition_false: 'Skipped because its condition was false:',
-  upstream_skipped: 'Skipped because its prompt uses the answer of a skipped step.',
-  not_on_path: 'Skipped because the workflow took another path.',
+const SKIP_REASON_KEYS: Record<string, MessageKey> = {
+  cancelled: 'wf.rail.skip.cancelled',
+  upstream_halt: 'wf.rail.skip.upstream_halt',
+  condition_false: 'wf.rail.skip.condition_false',
+  upstream_skipped: 'wf.rail.skip.upstream_skipped',
+  not_on_path: 'wf.rail.skip.not_on_path',
 }
 
 export interface StepRailProps {
@@ -70,19 +71,20 @@ export function StepRail({
   runId,
   tier,
 }: StepRailProps) {
+  const { t } = useI18n()
   const startMs = eventTimeMs(startedAt)
   return (
-    <aside aria-label="Steps" className="flex min-h-0 flex-col border-r border-gray-800 bg-[#0c1118]">
+    <aside aria-label={t('wf.rail.aria')} className="flex min-h-0 flex-col border-r border-gray-800 bg-[#0c1118]">
       <h3
         className="shrink-0 px-5 pb-2 pt-3.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500"
         data-testid="rail-progress"
       >
-        Steps · {progress.reached} of {progress.total}
+        {t('wf.rail.progress', { reached: progress.reached, total: progress.total })}
       </h3>
       {steps.length === 0 ? (
-        <p className="px-5 text-xs text-gray-500">No steps recorded for this run.</p>
+        <p className="px-5 text-xs text-gray-500">{t('wf.rail.noSteps')}</p>
       ) : (
-        <ol aria-label="Steps of this run" className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-3 pt-1">
+        <ol aria-label={t('wf.rail.listAria')} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-3 pt-1">
           {steps.map((step, i) => (
             <RailItem
               key={step.id}
@@ -104,19 +106,19 @@ export function StepRail({
         </ol>
       )}
       <dl
-        aria-label="Run facts"
+        aria-label={t('wf.rail.factsAria')}
         className="grid shrink-0 grid-cols-[5.5rem_minmax(0,1fr)] gap-x-2 gap-y-1.5 border-t border-gray-800 px-5 py-3 text-xs"
         data-testid="run-facts"
       >
-        <dt className="text-gray-500">Started</dt>
-        <dd className="tabular-nums text-gray-200">{formatRunStart(startedAt) || 'Unknown'}</dd>
-        <dt className="text-gray-500">Duration</dt>
+        <dt className="text-gray-500">{t('wf.rail.started')}</dt>
+        <dd className="tabular-nums text-gray-200">{formatRunStart(startedAt) || t('wf.rail.unknown')}</dd>
+        <dt className="text-gray-500">{t('wf.rail.duration')}</dt>
         <dd className="tabular-nums text-gray-200">
-          {!runEnded && startMs != null ? <Elapsed since={startMs} /> : runSeconds != null ? formatDuration(runSeconds) : 'Unknown'}
+          {!runEnded && startMs != null ? <Elapsed since={startMs} /> : runSeconds != null ? formatDuration(runSeconds) : t('wf.rail.unknown')}
         </dd>
-        <dt className="text-gray-500">Run id</dt>
+        <dt className="text-gray-500">{t('wf.rail.runId')}</dt>
         <dd className="break-all font-mono text-gray-200">{runId}</dd>
-        <dt className="text-gray-500">Tier</dt>
+        <dt className="text-gray-500">{t('wf.rail.tier')}</dt>
         <dd className="text-gray-200">{tier}</dd>
       </dl>
     </aside>
@@ -133,10 +135,11 @@ interface RailItemProps {
 }
 
 function RailItem({ step, selected, onSelect, runEnded, connector }: RailItemProps) {
+  const { t } = useI18n()
   const key = flowStateKey(step.state)
   const pending = step.activity === 'pending'
   const view = flowStateView(step.state)
-  const srState = pending ? (runEnded ? 'did not run' : 'waiting') : view.cue.sr
+  const srState = pending ? (runEnded ? t('wf.rail.srDidNotRun') : t('wf.rail.srWaiting')) : view.cue.sr
   return (
     <li className="relative" data-testid={`rail-step-${step.number}`} data-state={step.state}>
       {connector && (
@@ -240,11 +243,12 @@ function StepDot({ step }: { step: RailStep }) {
 }
 
 function DurationChip({ step, runEnded }: { step: RailStep; runEnded: boolean }) {
+  const { t } = useI18n()
   const key = flowStateKey(step.state)
   const text = flowStateView(step.state).text
   let content: React.ReactNode
   if (step.activity === 'running') content = step.since != null ? <ClockSince since={step.since} /> : text
-  else if (step.activity === 'pending') content = runEnded ? 'Not run' : 'Waiting'
+  else if (step.activity === 'pending') content = runEnded ? t('wf.rail.notRun') : t('wf.rail.waiting')
   else if (step.seconds != null && (key === 'completed' || key === 'failed')) content = formatDuration(step.seconds)
   else content = text
   return (
@@ -257,13 +261,11 @@ function DurationChip({ step, runEnded }: { step: RailStep; runEnded: boolean })
   )
 }
 
-/** "a", "a or b", "a, b or c". */
-function orList(names: string[]): string {
-  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`
-}
-
 function StepDetail({ step, runEnded }: { step: RailStep; runEnded: boolean }) {
+  const { t } = useI18n()
   const key = flowStateKey(step.state)
+  const orList = (names: string[]): string =>
+    names.length <= 1 ? names.join('') : t('wf.rail.orJoiner', { head: names.slice(0, -1).join(', '), tail: names[names.length - 1] })
   const line = (children: React.ReactNode, tone = 'text-gray-500') => (
     <span className={`mt-1.5 block text-xs ${tone}`} data-testid={`rail-detail-${step.number}`}>
       {children}
@@ -274,10 +276,12 @@ function StepDetail({ step, runEnded }: { step: RailStep; runEnded: boolean }) {
     const params = Object.keys(step.spec?.params ?? {})
     return line(
       <>
-        {step.attemptsTotal ? `Attempt ${step.attempt} of ${step.attemptsTotal}` : `Attempt ${step.attempt}`}
+        {step.attemptsTotal
+          ? t('wf.rail.attemptOf', { attempt: step.attempt, total: step.attemptsTotal })
+          : t('wf.rail.attempt', { attempt: step.attempt })}
         {params.length > 0 && (
           <>
-            {' · params: '}
+            {t('wf.rail.paramsLabel')}
             {params.map((name, i) => (
               <Fragment key={name}>
                 {i > 0 && ', '}
@@ -290,23 +294,23 @@ function StepDetail({ step, runEnded }: { step: RailStep; runEnded: boolean }) {
     )
   }
   if (step.activity === 'pending') {
-    if (runEnded) return line('The run ended before this step started.')
+    if (runEnded) return line(t('wf.rail.endedBeforeStart'))
     // A conditional step says what it waits for: the condition, decided when it is reached.
     if (step.spec?.when) {
       return line(
         <>
-          {'Runs only if '}
+          {t('wf.rail.runsOnlyIf')}
           <span className="font-mono">{step.spec.when}</span>
         </>,
       )
     }
-    if (!step.previousId) return line('Waiting to start.')
+    if (!step.previousId) return line(t('wf.rail.waitingToStart'))
     // With `next`, the step above is often not the way in, so name the steps
     // that lead here.
     if (step.comesFrom) {
-      return line(step.comesFrom.length ? `Starts after ${orList(step.comesFrom)}.` : 'Waiting for its turn.')
+      return line(step.comesFrom.length ? t('wf.rail.startsAfter', { steps: orList(step.comesFrom) }) : t('wf.rail.waitingForTurn'))
     }
-    return line(`Starts when ${step.previousId} finishes.`)
+    return line(t('wf.rail.startsWhen', { prev: step.previousId }))
   }
   if (key === 'failed') {
     const kind = step.inspection?.error_kind
@@ -319,7 +323,7 @@ function StepDetail({ step, runEnded }: { step: RailStep; runEnded: boolean }) {
           {first}
         </>
       ) : (
-        'The step failed.'
+        t('wf.rail.stepFailed')
       ),
       'text-red-300/90',
     )
@@ -330,24 +334,25 @@ function StepDetail({ step, runEnded }: { step: RailStep; runEnded: boolean }) {
     if (step.skipReason === 'condition_false' && step.spec?.when) {
       return line(
         <>
-          {`${SKIP_REASONS.condition_false} `}
+          {`${t('wf.rail.skip.condition_false')} `}
           <span className="font-mono">{step.spec.when}</span>
         </>,
       )
     }
-    if (step.skipReason === 'condition_false') return line('Skipped because its condition was false.')
-    return line(SKIP_REASONS[step.skipReason] ?? `Skipped: ${step.skipReason}`)
+    if (step.skipReason === 'condition_false') return line(t('wf.rail.skip.condition_false_plain'))
+    const reasonKey = SKIP_REASON_KEYS[step.skipReason]
+    return line(reasonKey ? t(reasonKey) : t('wf.rail.skip.other', { reason: step.skipReason }))
   }
-  if (key === 'cancelled') return line('Stopped when the run was cancelled.')
+  if (key === 'cancelled') return line(t('wf.rail.skip.cancelled'))
   if (key === 'completed') {
     const preview = answerPreview(step.inspection)
-    if (!preview) return line('No answer was recorded')
+    if (!preview) return line(t('wf.rail.noAnswer'))
     return (
       <span
         className="mt-2 block rounded-lg border border-gray-800 bg-[#0f151d] px-2.5 py-1.5 text-xs leading-normal text-gray-300"
         data-testid={`rail-answer-${step.number}`}
       >
-        <span className="mb-0.5 block text-[10.5px] font-semibold uppercase tracking-wider text-gray-500">Answer</span>
+        <span className="mb-0.5 block text-[10.5px] font-semibold uppercase tracking-wider text-gray-500">{t('wf.rail.answer')}</span>
         <span className="line-clamp-2 whitespace-pre-line wrap-break-word">{preview}</span>
       </span>
     )
@@ -366,6 +371,7 @@ function ResultItem({
   selected: boolean
   onSelect: () => void
 }) {
+  const { t } = useI18n()
   const key = flowStateKey(state)
   const tone =
     key === 'completed'
@@ -375,7 +381,7 @@ function ResultItem({
         : key === 'cancelled'
           ? 'border-orange-500 bg-[#170e06] text-orange-400'
           : 'border-gray-600 bg-[#0a0d12] text-gray-400'
-  const chip = key === 'completed' && seconds != null ? `Completed in ${formatDuration(seconds)}` : flowStateView(state).text
+  const chip = key === 'completed' && seconds != null ? t('wf.runDetail.completedIn', { duration: formatDuration(seconds) }) : flowStateView(state).text
   return (
     <li className="relative" data-testid="rail-result">
       <button
@@ -393,7 +399,7 @@ function ResultItem({
         </span>
         <span className="block min-w-0 flex-1 pt-0.5">
           <span className="flex items-center gap-2">
-            <span className="text-[14.5px] font-semibold text-gray-100">Result</span>
+            <span className="text-[14.5px] font-semibold text-gray-100">{t('wf.rail.resultTitle')}</span>
             <span
               className={`ml-auto inline-flex h-[21px] shrink-0 items-center rounded-full px-2 text-[11.5px] font-semibold ${CHIP_TONES[key]}`}
               data-testid="rail-result-chip"
@@ -401,7 +407,7 @@ function ResultItem({
               {chip}
             </span>
           </span>
-          <span className="mt-1.5 block text-xs text-gray-500">Report, artifacts and run comparison.</span>
+          <span className="mt-1.5 block text-xs text-gray-500">{t('wf.rail.resultDesc')}</span>
         </span>
       </button>
     </li>

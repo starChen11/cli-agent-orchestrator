@@ -12,23 +12,24 @@ import { FleetStatusCard } from './FleetStatusCard'
 import { FleetWorkers } from './FleetWorkers'
 import { HealthCard } from './HealthCard'
 import { parseServerTime } from '../time'
+import { getStatusLabel, useI18n, type MessageKey } from '../i18n'
 
 const STATUS_ORDER = ['PROCESSING', 'IDLE', 'WAITING_USER_ANSWER', 'ERROR', 'COMPLETED', 'UNKNOWN']
 
-function fmtRel(dateStr: string | null | undefined): string | null {
+function fmtRel(dateStr: string | null | undefined, tr: (k: MessageKey, p?: Record<string, string | number>) => string): string | null {
   if (!dateStr) return null
   const d = parseServerTime(dateStr)
   if (isNaN(d.getTime())) return null
   const diff = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000))
-  if (diff < 60) return 'just now'
+  if (diff < 60) return tr('time.justNow')
   const m = Math.floor(diff / 60)
-  if (m < 60) return `${m}m ago`
+  if (m < 60) return tr('time.minutesAgo', { count: m })
   const h = Math.floor(m / 60)
   const rm = m % 60
-  if (h < 24) return rm ? `${h}h ${rm}m ago` : `${h}h ago`
+  if (h < 24) return rm ? tr('time.hoursMinutesAgo', { h, m: rm }) : tr('time.hoursAgo', { count: h })
   const days = Math.floor(h / 24)
   const rh = h % 24
-  return rh ? `${days}d ${rh}h ago` : `${days}d ago`
+  return rh ? tr('time.daysHoursAgo', { d: days, h: rh }) : tr('time.daysAgo', { count: days })
 }
 
 function fmtAbs(dateStr: string | null | undefined): string | null {
@@ -53,6 +54,7 @@ const STATUS_ACTIVE_BG: Record<string, string> = {
 }
 
 function StatusSummary({ counts }: { counts: Record<string, number> }) {
+  const { locale } = useI18n()
   return (
     <div className="flex items-center gap-3 flex-wrap">
       {STATUS_ORDER.filter(s => counts[s] > 0).map(s => {
@@ -61,7 +63,7 @@ function StatusSummary({ counts }: { counts: Record<string, number> }) {
           <span key={s} className="flex items-center gap-1 text-xs">
             <span className={`w-1.5 h-1.5 rounded-full ${meta.dot} ${meta.pulse ? 'animate-pulse' : ''}`} />
             <span className={meta.text}>{counts[s]}</span>
-            <span className="text-gray-500">{meta.label}</span>
+            <span className="text-gray-500">{getStatusLabel(s, locale)}</span>
           </span>
         )
       })}
@@ -83,6 +85,7 @@ interface DashboardHomeProps {
 }
 
 export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: DashboardHomeProps) {
+  const { locale, t } = useI18n()
   const { sessions, terminalStatuses, setTerminalStatus, clearTerminalStatuses, showSnackbar, deleteSession } = useStore()
   const [profileCount, setProfileCount] = useState(0)
   const [sessionData, setSessionData] = useState<SessionWithTerminals[]>([])
@@ -201,11 +204,11 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
     try {
       await api.deleteTerminal(pendingClose.id)
       if (liveTerminal?.id === pendingClose.id) setLiveTerminal(null)
-      showSnackbar({ type: 'success', message: `Terminal ${pendingClose.id} closed` })
+      showSnackbar({ type: 'success', message: t('dashboard.snackbar.terminalClosed', { id: pendingClose.id }) })
     } catch (e: any) {
       showSnackbar({
         type: 'error',
-        message: e.detail || e.message || `Failed to close terminal`,
+        message: e.detail || e.message || t('dashboard.snackbar.terminalCloseFailed'),
       })
     }
     setClosingTerminal(null)
@@ -217,9 +220,9 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
     setExitingTerminal(pendingExit.id)
     try {
       await api.exitTerminal(pendingExit.id)
-      showSnackbar({ type: 'success', message: `Graceful exit sent` })
+      showSnackbar({ type: 'success', message: t('dashboard.snackbar.exitSent') })
     } catch {
-      showSnackbar({ type: 'error', message: `Failed to send exit` })
+      showSnackbar({ type: 'error', message: t('dashboard.snackbar.exitFailed') })
     }
     setExitingTerminal(null)
     setPendingExit(null)
@@ -242,11 +245,11 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
     try {
       await api.sendInput(terminalId, message, true)
       setSendInputValues(prev => ({ ...prev, [terminalId]: '' }))
-      showSnackbar({ type: 'success', message: 'Message sent' })
+      showSnackbar({ type: 'success', message: t('dashboard.snackbar.messageSent') })
     } catch (error) {
       const failure = error as { status?: number; kind?: string }
       showSnackbar({ type: 'error', message: failure.status === 409 && failure.kind === 'terminal_waiting_for_answer'
-        ? 'The agent is waiting for an answer: open it to answer.' : 'Failed to send message' })
+        ? t('dashboard.snackbar.waitingForAnswer') : t('dashboard.snackbar.sendFailed') })
     }
     setSendingInput(null)
   }
@@ -271,7 +274,7 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
             </div>
             <div>
               <div className="text-2xl font-bold text-white">{sessions.length}</div>
-              <div className="text-xs text-gray-400 uppercase tracking-wide">Sessions</div>
+              <div className="text-xs text-gray-400 uppercase tracking-wide">{t('dashboard.stats.sessions')}</div>
             </div>
           </div>
         </div>
@@ -282,13 +285,13 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
             </div>
             <div>
               <div className="text-2xl font-bold text-white">{totalTerminals}</div>
-              <div className="text-xs text-gray-400 uppercase tracking-wide">Running Agents</div>
+              <div className="text-xs text-gray-400 uppercase tracking-wide">{t('dashboard.stats.runningAgents')}</div>
             </div>
           </div>
         </div>
         <button
           onClick={() => onNavigate('profiles')}
-          aria-label="Open Profiles tab"
+          aria-label={t('dashboard.stats.openProfilesAria')}
           className="bg-linear-to-br from-gray-800/80 to-gray-900/80 rounded-xl p-5 border border-gray-700/50 text-left hover:border-blue-500/60 transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3">
@@ -297,7 +300,7 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
             </div>
             <div>
               <div className="text-2xl font-bold text-white">{profileCount}</div>
-              <div className="text-xs text-gray-400 uppercase tracking-wide">Profiles</div>
+              <div className="text-xs text-gray-400 uppercase tracking-wide">{t('dashboard.stats.profiles')}</div>
             </div>
           </div>
         </button>
@@ -312,10 +315,10 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
       {/* Quick Actions */}
       <div className="flex gap-3 flex-wrap">
         <button onClick={() => onNavigate('agents')} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-4 py-2.5 rounded-lg transition-colors">
-          <Bot size={16} /> Spawn Agent
+          <Bot size={16} /> {t('dashboard.actions.spawnAgent')}
         </button>
         <button onClick={() => onNavigate('flows')} className="flex items-center gap-2 bg-gray-700 hover:bg-gray-600 text-white text-sm font-medium px-4 py-2.5 rounded-lg transition-colors">
-          <Zap size={16} /> Manage Flows
+          <Zap size={16} /> {t('dashboard.actions.manageFlows')}
         </button>
       </div>
 
@@ -323,14 +326,14 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
       <div>
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-wide">Active Sessions</h3>
+            <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-wide">{t('dashboard.activeSessions')}</h3>
             <p className="text-xs text-gray-500 mt-1">
-              Each session is a workspace where one or more AI agents run and collaborate.
+              {t('dashboard.activeSessionsDesc')}
             </p>
           </div>
           <button onClick={() => setSortOrder(o => o === 'desc' ? 'asc' : 'desc')} className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-200 bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg transition-colors">
             <ArrowDownUp size={12} />
-            {sortOrder === 'desc' ? 'Newest first' : 'Oldest first'}
+            {sortOrder === 'desc' ? t('dashboard.sort.newestFirst') : t('dashboard.sort.oldestFirst')}
           </button>
         </div>
       </div>
@@ -339,9 +342,9 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
       {allAgentTypes.length > 0 && (
         <div className="flex items-center gap-2 flex-wrap">
           <Filter size={12} className="text-gray-500" />
-          <button onClick={() => setAgentTypeFilter(null)} className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${!agentTypeFilter ? 'bg-emerald-900/40 border-emerald-500/50 text-emerald-300' : 'border-gray-700 text-gray-400 hover:text-gray-200'}`}>All</button>
-          {allAgentTypes.map(t => (
-            <button key={t} onClick={() => setAgentTypeFilter(agentTypeFilter === t ? null : t)} className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${agentTypeFilter === t ? 'bg-emerald-900/40 border-emerald-500/50 text-emerald-300' : 'border-gray-700 text-gray-400 hover:text-gray-200'}`}>{t}</button>
+          <button onClick={() => setAgentTypeFilter(null)} className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${!agentTypeFilter ? 'bg-emerald-900/40 border-emerald-500/50 text-emerald-300' : 'border-gray-700 text-gray-400 hover:text-gray-200'}`}>{t('dashboard.filter.all')}</button>
+          {allAgentTypes.map(at => (
+            <button key={at} onClick={() => setAgentTypeFilter(agentTypeFilter === at ? null : at)} className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${agentTypeFilter === at ? 'bg-emerald-900/40 border-emerald-500/50 text-emerald-300' : 'border-gray-700 text-gray-400 hover:text-gray-200'}`}>{at}</button>
           ))}
         </div>
       )}
@@ -349,13 +352,13 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
       {/* Status filter */}
       <div className="flex items-center gap-2 flex-wrap">
         <Filter size={12} className="text-gray-500" />
-        <button onClick={() => setStatusFilter(null)} className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${!statusFilter ? 'bg-gray-700 border-gray-500/50 text-gray-200' : 'border-gray-700 text-gray-400 hover:text-gray-200'}`}>Any status</button>
+        <button onClick={() => setStatusFilter(null)} className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${!statusFilter ? 'bg-gray-700 border-gray-500/50 text-gray-200' : 'border-gray-700 text-gray-400 hover:text-gray-200'}`}>{t('dashboard.filter.anyStatus')}</button>
         {STATUS_ORDER.map(s => {
           const meta = STATUS_META[s]
           return (
             <button key={s} onClick={() => setStatusFilter(statusFilter === s ? null : s)} className={`flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border transition-colors ${statusFilter === s ? STATUS_ACTIVE_BG[s] : 'border-gray-700 text-gray-400 hover:text-gray-200'}`}>
               <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />
-              {meta.label}
+              {getStatusLabel(s, locale)}
             </button>
           )
         })}
@@ -367,11 +370,11 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
           <Bot size={32} className="mx-auto text-gray-600 mb-3" />
           {sessionData.length === 0 ? (
             <>
-              <p className="text-gray-400 text-sm">No active sessions.</p>
-              <p className="text-gray-600 text-xs mt-1">Go to the <span className="text-emerald-400 cursor-pointer" onClick={() => onNavigate('agents')}>Agents tab</span> to spawn your first agent.</p>
+              <p className="text-gray-400 text-sm">{t('dashboard.empty.none')}</p>
+              <p className="text-gray-600 text-xs mt-1">{t('dashboard.empty.goToAgentsBefore')}<span className="text-emerald-400 cursor-pointer" onClick={() => onNavigate('agents')}>{t('dashboard.empty.agentsTab')}</span>{t('dashboard.empty.goToAgentsAfter')}</p>
             </>
           ) : (
-            <p className="text-gray-400 text-sm">No sessions match the current filter.</p>
+            <p className="text-gray-400 text-sm">{t('dashboard.empty.noMatch')}</p>
           )}
         </div>
       ) : (
@@ -417,7 +420,7 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
                 <button
                   onClick={(e) => { e.stopPropagation(); setPendingDeleteSession(session.name) }}
                   className="absolute top-3 right-3 p-1.5 text-gray-600 hover:text-red-400 bg-gray-800/80 hover:bg-gray-700 rounded-lg transition-colors z-10"
-                  title="Delete session"
+                  title={t('dashboard.session.deleteTitle')}
                 >
                   <Trash2 size={12} />
                 </button>
@@ -428,7 +431,7 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
                     {expandedSessions.has(session.name) ? <ChevronDown size={14} className="text-gray-500" /> : <ChevronRight size={14} className="text-gray-500" />}
                     <Users size={14} className="text-emerald-400" />
                     <span className="text-sm font-mono text-gray-200">{session.name}</span>
-                    <span className="text-xs text-gray-500">{session.terminals.length} agent{session.terminals.length !== 1 ? 's' : ''}</span>
+                    <span className="text-xs text-gray-500">{t(session.terminals.length === 1 ? 'dashboard.session.agentCount.one' : 'dashboard.session.agentCount.other', { count: session.terminals.length })}</span>
                   </div>
                   <div className="ml-8 mt-1.5 flex flex-col gap-1">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -438,8 +441,8 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
                     </div>
                     <StatusSummary counts={statusCounts} />
                     <div className="flex items-center gap-3 text-[10px] text-gray-600">
-                      {sessionStart && <span title={fmtAbs(sessionStart) || ''}>Started {fmtRel(sessionStart)}</span>}
-                      {sessionLastActive && <span title={fmtAbs(sessionLastActive) || ''}>Active {fmtRel(sessionLastActive)}</span>}
+                      {sessionStart && <span title={fmtAbs(sessionStart) || ''}>{t('dashboard.session.started', { time: fmtRel(sessionStart, t) || '' })}</span>}
+                      {sessionLastActive && <span title={fmtAbs(sessionLastActive) || ''}>{t('dashboard.session.active', { time: fmtRel(sessionLastActive, t) || '' })}</span>}
                     </div>
                   </div>
                 </button>
@@ -455,13 +458,13 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
                           <span className="text-[10px] text-gray-600">({terminals.length})</span>
                         </div>
                         <div className="space-y-1.5">
-                          {terminals.map(t => {
-                            const relCreated = fmtRel(t.created_at)
-                            const relActive = fmtRel(t.last_active)
+                          {terminals.map(term => {
+                            const relCreated = fmtRel(term.created_at, t)
+                            const relActive = fmtRel(term.last_active, t)
                             const showActive = relActive && relActive !== relCreated
-                            const pendingInboxCount = t.pending_inbox_count ?? 0
+                            const pendingInboxCount = term.pending_inbox_count ?? 0
                             return (
-                              <div key={t.id} className="bg-gray-900/50 border border-gray-700/30 rounded-lg px-3 py-2 space-y-1.5">
+                              <div key={term.id} className="bg-gray-900/50 border border-gray-700/30 rounded-lg px-3 py-2 space-y-1.5">
                                 <div className="flex items-center justify-between max-lg:flex-wrap max-lg:gap-x-2 max-lg:gap-y-1">
                                   <div className="flex items-center gap-2 min-w-0">
                                     <TermIcon size={12} className="text-gray-500 shrink-0" />
@@ -470,30 +473,30 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
                                       // opens the agent. On touch-size screens it is 44 px tall.
                                       <button
                                         type="button"
-                                        onClick={() => onOpenAgent(t.id)}
-                                        aria-label={`Open ${t.agent_profile || 'default'} ${t.id}`}
+                                        onClick={() => onOpenAgent(term.id)}
+                                        aria-label={t('dashboard.terminal.openAria', { profile: term.agent_profile || 'default', id: term.id })}
                                         className="flex items-center gap-2 min-w-0 text-left max-lg:min-h-11"
                                       >
-                                        <span className="text-xs font-medium text-gray-300 truncate">{t.agent_profile || 'default'}</span>
-                                        {t.ephemeral === true && <span className="text-[10px] text-amber-300">ephemeral</span>}
-                                        <span className="text-[10px] font-mono text-gray-600 shrink-0">{t.id.slice(0, 8)}</span>
+                                        <span className="text-xs font-medium text-gray-300 truncate">{term.agent_profile || 'default'}</span>
+                                        {term.ephemeral === true && <span className="text-[10px] text-amber-300">{t('dashboard.terminal.ephemeral')}</span>}
+                                        <span className="text-[10px] font-mono text-gray-600 shrink-0">{term.id.slice(0, 8)}</span>
                                       </button>
                                     ) : (
                                       <>
-                                        <span className="text-xs font-medium text-gray-300 truncate">{t.agent_profile || 'default'}</span>
-                                        {t.ephemeral === true && <span className="text-[10px] text-amber-300">ephemeral</span>}
-                                        <span className="text-[10px] font-mono text-gray-600">{t.id.slice(0, 8)}</span>
+                                        <span className="text-xs font-medium text-gray-300 truncate">{term.agent_profile || 'default'}</span>
+                                        {term.ephemeral === true && <span className="text-[10px] text-amber-300">{t('dashboard.terminal.ephemeral')}</span>}
+                                        <span className="text-[10px] font-mono text-gray-600">{term.id.slice(0, 8)}</span>
                                       </>
                                     )}
-                                    <StatusBadge status={terminalStatuses[t.id] || null} />
-                                    <span className="text-[10px] text-gray-600">{t.provider}</span>
+                                    <StatusBadge status={terminalStatuses[term.id] || null} />
+                                    <span className="text-[10px] text-gray-600">{term.provider}</span>
                                   </div>
                                   <div className="flex items-center gap-1 shrink-0">
                                     <button
-                                      onClick={() => setInboxTerminalId(t.id)}
+                                      onClick={() => setInboxTerminalId(term.id)}
                                       className="relative p-1 text-gray-500 hover:text-white bg-gray-800 hover:bg-gray-700 rounded-sm transition-colors"
-                                      title="Inbox"
-                                      aria-label={pendingInboxCount > 1 ? `Inbox: ${pendingInboxCount} pending messages` : 'Inbox'}
+                                      title={t('dashboard.terminal.inbox')}
+                                      aria-label={pendingInboxCount > 1 ? t('dashboard.terminal.inboxPendingAria', { count: pendingInboxCount }) : t('dashboard.terminal.inbox')}
                                     >
                                       <Mail size={12} />
                                       {pendingInboxCount > 1 && (
@@ -502,38 +505,38 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
                                         </span>
                                       )}
                                     </button>
-                                    <button onClick={() => setOutputTerminalId(t.id)} className="p-1 text-gray-500 hover:text-white bg-gray-800 hover:bg-gray-700 rounded-sm transition-colors" title="Output"><FileText size={12} /></button>
-                                    <button onClick={() => setLiveTerminal({ id: t.id, provider: t.provider, agentProfile: t.agent_profile })} className="flex items-center gap-1 px-2 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-medium rounded-sm transition-colors"><Monitor size={12} />Terminal</button>
-                                    <button onClick={() => setPendingExit(t)} disabled={exitingTerminal === t.id} className="p-1 text-gray-500 hover:text-amber-400 bg-gray-800 hover:bg-gray-700 rounded-sm transition-colors" title="Graceful Exit"><LogOut size={12} /></button>
-                                    <button onClick={() => setPendingClose(t)} disabled={closingTerminal === t.id} className="p-1 text-gray-500 hover:text-red-400 bg-gray-800 hover:bg-gray-700 rounded-sm transition-colors" title="Close"><Trash2 size={12} /></button>
+                                    <button onClick={() => setOutputTerminalId(term.id)} className="p-1 text-gray-500 hover:text-white bg-gray-800 hover:bg-gray-700 rounded-sm transition-colors" title={t('dashboard.terminal.output')}><FileText size={12} /></button>
+                                    <button onClick={() => setLiveTerminal({ id: term.id, provider: term.provider, agentProfile: term.agent_profile })} className="flex items-center gap-1 px-2 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-medium rounded-sm transition-colors"><Monitor size={12} />{t('dashboard.terminal.terminal')}</button>
+                                    <button onClick={() => setPendingExit(term)} disabled={exitingTerminal === term.id} className="p-1 text-gray-500 hover:text-amber-400 bg-gray-800 hover:bg-gray-700 rounded-sm transition-colors" title={t('dashboard.terminal.gracefulExit')}><LogOut size={12} /></button>
+                                    <button onClick={() => setPendingClose(term)} disabled={closingTerminal === term.id} className="p-1 text-gray-500 hover:text-red-400 bg-gray-800 hover:bg-gray-700 rounded-sm transition-colors" title={t('dashboard.terminal.close')}><Trash2 size={12} /></button>
                                   </div>
                                 </div>
-                                <AgentDescription id={t.id} description={t.description} onSaved={description => {
+                                <AgentDescription id={term.id} description={term.description} onSaved={description => {
                                   setSessionData(current => current.map(session => ({ ...session,
-                                    terminals: session.terminals.map(terminal => terminal.id === t.id ? { ...terminal, description } : terminal),
+                                    terminals: session.terminals.map(terminal => terminal.id === term.id ? { ...terminal, description } : terminal),
                                   })))
                                   useStore.setState(state => ({ activeSessionDetail: state.activeSessionDetail ? {
                                     ...state.activeSessionDetail,
-                                    terminals: state.activeSessionDetail.terminals.map(terminal => terminal.id === t.id ? { ...terminal, description } : terminal),
+                                    terminals: state.activeSessionDetail.terminals.map(terminal => terminal.id === term.id ? { ...terminal, description } : terminal),
                                   } : null }))
                                   const revision = sessionDescriptionRevision
-                                  void api.getSession(t.tmux_session).then(detail => {
+                                  void api.getSession(term.tmux_session).then(detail => {
                                     if (revision !== sessionDescriptionRevision) return
-                                    setSessionData(current => current.map(session => session.name === t.tmux_session ? { ...session, terminals: detail.terminals } : session))
+                                    setSessionData(current => current.map(session => session.name === term.tmux_session ? { ...session, terminals: detail.terminals } : session))
                                   }).catch(() => {})
                                 }} />
                                 {/* Timestamps */}
                                 <div className="flex items-center gap-3 text-[10px] text-gray-600">
-                                  {relCreated && <span title={fmtAbs(t.created_at) || ''}>{relCreated}</span>}
-                                  {showActive && <span title={fmtAbs(t.last_active) || ''}>↻ {relActive}</span>}
+                                  {relCreated && <span title={fmtAbs(term.created_at) || ''}>{relCreated}</span>}
+                                  {showActive && <span title={fmtAbs(term.last_active) || ''}>↻ {relActive}</span>}
                                 </div>
                                 {/* Quick Send */}
-                                {!sendInputOpen[t.id] ? (
-                                  <button onClick={() => setSendInputOpen(prev => ({ ...prev, [t.id]: true }))} className="text-[10px] text-gray-600 hover:text-gray-300 transition-colors">Message agent...</button>
+                                {!sendInputOpen[term.id] ? (
+                                  <button onClick={() => setSendInputOpen(prev => ({ ...prev, [term.id]: true }))} className="text-[10px] text-gray-600 hover:text-gray-300 transition-colors">{t('dashboard.terminal.messageAgent')}</button>
                                 ) : (
                                   <div className="flex items-center gap-1.5">
-                                    <input type="text" value={sendInputValues[t.id] || ''} onChange={e => setSendInputValues(prev => ({ ...prev, [t.id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') handleSendInput(t.id) }} placeholder="Type a message..." className="flex-1 bg-gray-900 border border-gray-700 text-gray-200 text-[11px] font-mono rounded-sm px-2 py-1 focus:border-emerald-500 focus:outline-hidden" autoFocus />
-                                    <button onClick={() => handleSendInput(t.id)} disabled={sendingInput === t.id || !(sendInputValues[t.id] || '').trim()} className="flex items-center gap-1 px-2 py-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-[10px] font-medium rounded-sm transition-colors"><Send size={10} /></button>
+                                    <input type="text" value={sendInputValues[term.id] || ''} onChange={e => setSendInputValues(prev => ({ ...prev, [term.id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') handleSendInput(term.id) }} placeholder={t('dashboard.terminal.typeMessage')} className="flex-1 bg-gray-900 border border-gray-700 text-gray-200 text-[11px] font-mono rounded-sm px-2 py-1 focus:border-emerald-500 focus:outline-hidden" autoFocus />
+                                    <button onClick={() => handleSendInput(term.id)} disabled={sendingInput === term.id || !(sendInputValues[term.id] || '').trim()} className="flex items-center gap-1 px-2 py-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-[10px] font-medium rounded-sm transition-colors"><Send size={10} /></button>
                                   </div>
                                 )}
                               </div>
@@ -561,13 +564,13 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
       {outputTerminalId && <OutputViewer terminalId={outputTerminalId} onClose={() => setOutputTerminalId(null)} />}
       <ConfirmModal
         open={!!pendingClose}
-        title="Close Terminal"
-        message="This will kill the tmux window and terminate the agent process."
+        title={t('dashboard.modal.closeTitle')}
+        message={t('dashboard.modal.closeMessage')}
         details={pendingClose ? [
-          { label: 'Terminal', value: `${pendingClose.agent_profile || 'default'} (${pendingClose.id})` },
-          { label: 'Session', value: pendingClose.tmux_session },
+          { label: t('dashboard.detail.terminal'), value: `${pendingClose.agent_profile || 'default'} (${pendingClose.id})` },
+          { label: t('dashboard.detail.session'), value: pendingClose.tmux_session },
         ] : []}
-        confirmLabel="Close Terminal"
+        confirmLabel={t('dashboard.modal.closeConfirm')}
         variant="danger"
         loading={!!closingTerminal}
         onConfirm={handleDeleteTerminal}
@@ -575,13 +578,13 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
       />
       <ConfirmModal
         open={!!pendingExit}
-        title="Graceful Exit"
-        message="This will send the provider-specific exit command (e.g., /exit)."
+        title={t('dashboard.modal.exitTitle')}
+        message={t('dashboard.modal.exitMessage')}
         details={pendingExit ? [
-          { label: 'Terminal', value: `${pendingExit.agent_profile || 'default'} (${pendingExit.id})` },
-          { label: 'Provider', value: pendingExit.provider },
+          { label: t('dashboard.detail.terminal'), value: `${pendingExit.agent_profile || 'default'} (${pendingExit.id})` },
+          { label: t('dashboard.detail.provider'), value: pendingExit.provider },
         ] : []}
-        confirmLabel="Send Exit"
+        confirmLabel={t('dashboard.modal.exitConfirm')}
         variant="warning"
         loading={!!exitingTerminal}
         onConfirm={handleExitTerminal}
@@ -589,12 +592,12 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
       />
       <ConfirmModal
         open={!!pendingDeleteSession}
-        title="Delete Session"
-        message="This will terminate all agents in this session and remove it."
+        title={t('dashboard.modal.deleteSessionTitle')}
+        message={t('dashboard.modal.deleteSessionMessage')}
         details={pendingDeleteSession ? [
-          { label: 'Session', value: pendingDeleteSession },
+          { label: t('dashboard.detail.session'), value: pendingDeleteSession },
         ] : []}
-        confirmLabel="Delete Session"
+        confirmLabel={t('dashboard.modal.deleteSessionConfirm')}
         variant="danger"
         loading={deletingSession}
         onConfirm={handleDeleteSession}

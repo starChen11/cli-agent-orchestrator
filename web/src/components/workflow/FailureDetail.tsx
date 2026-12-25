@@ -6,12 +6,14 @@
 
 import { AlertOctagon } from 'lucide-react'
 import type { RunInspection } from '../../api'
+import { useI18n } from '../../i18n'
 
 interface FailureDetailProps {
   run: RunInspection
 }
 
 export function FailureDetail({ run }: FailureDetailProps) {
+  const { t } = useI18n()
   if (run.state !== 'failed') return null
 
   // The failing step: prefer a step whose own state is `failed`; else the
@@ -24,12 +26,12 @@ export function FailureDetail({ run }: FailureDetailProps) {
   if (!failedStep) {
     return (
       <section
-        aria-label="Failure detail"
+        aria-label={t('wf.failure.aria')}
         className="rounded-lg border border-red-700/40 bg-red-950/20 px-3 py-2 text-xs text-red-300"
       >
         <div className="flex items-center gap-2">
           <AlertOctagon size={14} aria-hidden="true" />
-          Run failed — no per-step detail was recorded.
+          {t('wf.failure.noDetail')}
         </div>
       </section>
     )
@@ -37,28 +39,28 @@ export function FailureDetail({ run }: FailureDetailProps) {
 
   return (
     <section
-      aria-label="Failure detail"
+      aria-label={t('wf.failure.aria')}
       className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-lg border border-red-700/40 bg-red-950/20 px-3 py-2"
     >
       <div className="flex items-center gap-2 text-sm font-medium text-red-300">
         <AlertOctagon size={16} aria-hidden="true" />
-        Run failed
+        {t('wf.failure.title')}
       </div>
       <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         <div className="flex items-center gap-1.5">
-          <dt className="text-gray-500">Last step</dt>
+          <dt className="text-gray-500">{t('wf.failure.lastStep')}</dt>
           <dd className="font-mono text-gray-300">{failedStep.id}</dd>
         </div>
         <div className="flex items-center gap-1.5">
-          <dt className="text-gray-500">Failing attempt</dt>
+          <dt className="text-gray-500">{t('wf.failure.failingAttempt')}</dt>
           <dd className="text-gray-300 tabular-nums">{failedStep.attempts}</dd>
         </div>
         <div className="flex items-center gap-1.5">
-          <dt className="text-gray-500">Error kind</dt>
-          <dd className="font-mono text-red-300">{failedStep.error_kind || 'unknown'}</dd>
+          <dt className="text-gray-500">{t('wf.failure.errorKind')}</dt>
+          <dd className="font-mono text-red-300">{failedStep.error_kind || t('wf.failure.unknown')}</dd>
         </div>
         <div className="flex items-center gap-1.5">
-          <dt className="text-gray-500">Terminal</dt>
+          <dt className="text-gray-500">{t('wf.failure.terminal')}</dt>
           <dd className="font-mono text-gray-300">{failedStep.terminal_id || '—'}</dd>
         </div>
       </dl>

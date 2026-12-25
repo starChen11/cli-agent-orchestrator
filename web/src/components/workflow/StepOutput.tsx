@@ -10,6 +10,7 @@
 import type { StepInspection } from '../../api'
 import { Badge } from './StepTerminal'
 import { stepActivity } from './runView'
+import { useI18n } from '../../i18n'
 
 /** A step's structured output as pretty JSON, or as stored when it is not valid JSON. */
 export function structuredOutputText(outputJson: string): string {
@@ -31,6 +32,7 @@ export interface StepOutputProps {
 
 /** What a step answered, or why there is nothing to show yet. */
 export function StepOutput({ step, state, runEnded }: StepOutputProps) {
+  const { t } = useI18n()
   const activity = stepActivity(state, runEnded)
   const structured = step?.output_json ? structuredOutputText(step.output_json) : null
   const result = step?.result ?? null
@@ -39,10 +41,10 @@ export function StepOutput({ step, state, runEnded }: StepOutputProps) {
   if (structured != null) {
     return (
       <div className="space-y-1" data-testid="step-output">
-        <p className="text-[11px] text-gray-500">Structured output</p>
+        <p className="text-[11px] text-gray-500">{t('wf.stepOutput.structured')}</p>
         <pre
           tabIndex={0}
-          aria-label="Structured output"
+          aria-label={t('wf.stepOutput.structured')}
           className="max-h-80 overflow-auto rounded-sm bg-gray-950 p-2 font-mono text-[11px] text-gray-300"
         >
           {structured}
@@ -54,13 +56,13 @@ export function StepOutput({ step, state, runEnded }: StepOutputProps) {
     return (
       <div className="space-y-1" data-testid="step-output">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-[11px] text-gray-500">Final answer</p>
-          {result?.truncated && <Badge>Truncated</Badge>}
-          {result?.redacted && <Badge>Secrets redacted</Badge>}
+          <p className="text-[11px] text-gray-500">{t('wf.stepOutput.finalAnswer')}</p>
+          {result?.truncated && <Badge>{t('wf.stepOutput.truncated')}</Badge>}
+          {result?.redacted && <Badge>{t('wf.stepOutput.redacted')}</Badge>}
         </div>
         <pre
           tabIndex={0}
-          aria-label="Final answer"
+          aria-label={t('wf.stepOutput.finalAnswer')}
           className="max-h-80 overflow-auto whitespace-pre-wrap wrap-break-word rounded-sm bg-gray-950 p-2 font-mono text-[11px] text-gray-300"
         >
           {answer}
@@ -69,7 +71,7 @@ export function StepOutput({ step, state, runEnded }: StepOutputProps) {
     )
   }
   const empty =
-    activity === 'running' ? 'Still running' : activity === 'pending' ? 'This step has not started.' : 'No answer was recorded'
+    activity === 'running' ? t('wf.stepOutput.stillRunning') : activity === 'pending' ? t('wf.stepOutput.notStarted') : t('wf.stepOutput.noAnswer')
   return (
     <p className="text-xs text-gray-500" role="status" data-testid="step-output">
       {empty}

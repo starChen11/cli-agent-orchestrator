@@ -3,6 +3,7 @@ import { api, InboxMessage } from '../api'
 import { X, Send, Mail, Loader2 } from 'lucide-react'
 import { parseServerTime } from '../time'
 import { useModalPresence } from './useModalPresence'
+import { useI18n, type MessageKey } from '../i18n'
 
 interface InboxPanelProps {
   terminalId: string
@@ -11,33 +12,34 @@ interface InboxPanelProps {
 
 type StatusFilter = 'all' | 'pending' | 'delivered' | 'failed'
 
-const STATUS_FILTERS: { key: StatusFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'pending', label: 'Pending' },
-  { key: 'delivered', label: 'Delivered' },
-  { key: 'failed', label: 'Failed' },
+const STATUS_FILTERS: { key: StatusFilter; labelKey: MessageKey }[] = [
+  { key: 'all', labelKey: 'inbox.filter.all' },
+  { key: 'pending', labelKey: 'inbox.filter.pending' },
+  { key: 'delivered', labelKey: 'inbox.filter.delivered' },
+  { key: 'failed', labelKey: 'inbox.filter.failed' },
 ]
 
-function formatRelativeTime(dateStr: string | null): string {
+function formatRelativeTime(dateStr: string | null, tr: (k: MessageKey, p?: Record<string, string | number>) => string): string {
   if (!dateStr) return ''
   const now = Date.now()
   const then = parseServerTime(dateStr).getTime()
   const diffSec = Math.floor((now - then) / 1000)
-  if (diffSec < 0) return 'just now'
-  if (diffSec < 60) return `${diffSec}s ago`
+  if (diffSec < 0) return tr('time.justNow')
+  if (diffSec < 60) return tr('time.secondsAgo', { count: diffSec })
   const diffMin = Math.floor(diffSec / 60)
-  if (diffMin < 60) return `${diffMin}m ago`
+  if (diffMin < 60) return tr('time.minutesAgo', { count: diffMin })
   const diffHr = Math.floor(diffMin / 60)
-  if (diffHr < 24) return `${diffHr}h ago`
+  if (diffHr < 24) return tr('time.hoursAgo', { count: diffHr })
   const diffDay = Math.floor(diffHr / 24)
-  return `${diffDay}d ago`
+  return tr('time.daysAgo', { count: diffDay })
 }
 
 function MessageStatusBadge({ status }: { status: InboxMessage['status'] }) {
+  const { t } = useI18n()
   const config = {
-    delivered: { bg: 'bg-emerald-400/10', text: 'text-emerald-400', label: 'Delivered' },
-    pending: { bg: 'bg-amber-400/10', text: 'text-amber-400', label: 'Pending' },
-    failed: { bg: 'bg-red-400/10', text: 'text-red-400', label: 'Failed' },
+    delivered: { bg: 'bg-emerald-400/10', text: 'text-emerald-400', label: t('inbox.status.delivered') },
+    pending: { bg: 'bg-amber-400/10', text: 'text-amber-400', label: t('inbox.status.pending') },
+    failed: { bg: 'bg-red-400/10', text: 'text-red-400', label: t('inbox.status.failed') },
   }
   const c = config[status] || config.pending
   return (
@@ -48,6 +50,7 @@ function MessageStatusBadge({ status }: { status: InboxMessage['status'] }) {
 }
 
 export function InboxPanel({ terminalId, onClose }: InboxPanelProps) {
+  const { t } = useI18n()
   useModalPresence()
   const [messages, setMessages] = useState<InboxMessage[]>([])
   const [loading, setLoading] = useState(true)
@@ -129,14 +132,14 @@ export function InboxPanel({ terminalId, onClose }: InboxPanelProps) {
               <Mail size={16} className="text-emerald-400" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-white">Agent Inbox</h3>
-              <p className="text-[11px] text-gray-500">Messages between agents in this session <span className="font-mono">({terminalId})</span></p>
+              <h3 className="text-sm font-semibold text-white">{t('inbox.title')}</h3>
+              <p className="text-[11px] text-gray-500">{t('inbox.subtitle')} <span className="font-mono">({terminalId})</span></p>
             </div>
           </div>
           <button
             onClick={onClose}
             className="p-1.5 text-gray-500 hover:text-white transition-colors rounded-lg hover:bg-gray-800"
-            title="Close"
+            title={t('common.close')}
           >
             <X size={16} />
           </button>
@@ -155,7 +158,7 @@ export function InboxPanel({ terminalId, onClose }: InboxPanelProps) {
                     : 'bg-gray-800 text-gray-400 hover:text-white hover:bg-gray-700'
                 }`}
               >
-                {f.label}
+                {t(f.labelKey)}
               </button>
             ))}
           </div>
@@ -170,8 +173,8 @@ export function InboxPanel({ terminalId, onClose }: InboxPanelProps) {
           ) : messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-gray-500">
               <Mail size={32} className="mb-3 opacity-40" />
-              <p className="text-sm">No messages yet</p>
-              <p className="text-xs text-gray-600 mt-1">Messages appear here when agents communicate via handoff, assign, or send_message. You can also send a message manually below.</p>
+              <p className="text-sm">{t('inbox.empty')}</p>
+              <p className="text-xs text-gray-600 mt-1">{t('inbox.emptyHint')}</p>
             </div>
           ) : (
             messages.map(msg => {
@@ -196,7 +199,7 @@ export function InboxPanel({ terminalId, onClose }: InboxPanelProps) {
                     </div>
                     <p className="text-sm text-gray-200 whitespace-pre-wrap wrap-break-word">{msg.message}</p>
                     {msg.created_at && (
-                      <p className="text-[10px] text-gray-600 mt-1">{formatRelativeTime(msg.created_at)}</p>
+                      <p className="text-[10px] text-gray-600 mt-1">{formatRelativeTime(msg.created_at, t)}</p>
                     )}
                   </div>
                 </div>
@@ -215,7 +218,7 @@ export function InboxPanel({ terminalId, onClose }: InboxPanelProps) {
               value={sendText}
               onChange={e => setSendText(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Type a message..."
+              placeholder={t('inbox.placeholder')}
               className="flex-1 bg-gray-800 border border-gray-700 text-gray-200 text-sm rounded-lg px-3 py-2.5 focus:border-emerald-500 focus:outline-hidden placeholder-gray-600"
             />
             <button
@@ -228,7 +231,7 @@ export function InboxPanel({ terminalId, onClose }: InboxPanelProps) {
               ) : (
                 <Send size={14} />
               )}
-              Send
+              {t('inbox.send')}
             </button>
           </div>
         </div>
